@@ -62,7 +62,7 @@
     <string name="analysis_key_hint">Ключ лежит на телефоне зашифрованным. В DeepSeek уходит только текст расшифровки, аудио остаётся у вас.</string>
     <string name="analysis_key_field">Ключ API</string>
     <string name="analysis_model_field">Модель</string>
-    <string name="analysis_server_field">Сервер (для локального — http://mac.local:11434/v1)</string>
+    <string name="analysis_server_field">Сервер (по умолчанию DeepSeek)</string>
     <string name="analysis_summary">О чём говорили</string>
     <string name="analysis_important">Важное</string>
     <string name="analysis_events">События</string>
@@ -94,7 +94,7 @@
     <string name="voice_system">Системный голос телефона</string>
     <string name="voice_server">Сервер синтеза: %1$s</string>
     <string name="voice_hint">Маленькая модель VITS на Mac читает ответы вместо системного голоса. Пусто — системный.</string>
-    <string name="voice_field">Адрес (http://mac.local:8080)</string>
+    <string name="voice_field">Адрес сервера синтеза</string>
     <string name="notion_title">Notion</string>
     <string name="notion_missing">Не подключено: вставьте токен интеграции и страницу, куда писать.</string>
     <string name="notion_ready">Подключено. Ждёт первой записи.</string>
