@@ -167,7 +167,7 @@ private fun AppNav(
                 onToggleDayMode = { onToggleDayMode(it) },
                 onOpenTasks = { nav.navigate("tasks") },
                 onOpenSettings = { nav.navigate("settings") },
-                onOpenAsk = { nav.navigate("ask") },
+                onOpenPeople = { nav.navigate("people") },
                 onOpenAgent = { nav.navigate("agent") },
             )
         }
@@ -175,7 +175,31 @@ private fun AppNav(
             TasksScreen(vm = vm, onBack = { nav.popBackStack() })
         }
         composable("agent") {
-            AgentScreen(context = context, onBack = { nav.popBackStack() })
+            AgentScreen(
+                context = context,
+                onOpenSearch = { nav.navigate("ask") },
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable("people") {
+            PeopleScreen(
+                context = context,
+                onOpen = { name ->
+                    val encoded = java.net.URLEncoder.encode(name, "UTF-8")
+                    nav.navigate("person/$encoded")
+                },
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable("person/{name}") { entry ->
+            val raw = entry.arguments?.getString("name").orEmpty()
+            val name = runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+            PersonScreen(
+                context = context,
+                name = name,
+                onOpenRecording = { id -> nav.navigate("detail/$id") },
+                onBack = { nav.popBackStack() },
+            )
         }
         composable("ask") {
             AskScreen(

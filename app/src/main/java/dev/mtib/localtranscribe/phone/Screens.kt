@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
@@ -116,7 +117,7 @@ fun RecordingListScreen(
     onToggleDayMode: (Boolean) -> Unit,
     onOpenTasks: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenAsk: () -> Unit,
+    onOpenPeople: () -> Unit,
     onOpenAgent: () -> Unit,
 ) {
     // Refresh on entry and again the instant a new session is saved (so it appears immediately).
@@ -181,10 +182,10 @@ fun RecordingListScreen(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
-                IconButton(onClick = onOpenAsk) {
+                IconButton(onClick = onOpenPeople) {
                     Icon(
-                        Icons.Filled.Search,
-                        contentDescription = stringResource(R.string.ask_title),
+                        Icons.Filled.People,
+                        contentDescription = stringResource(R.string.people_title),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

@@ -97,6 +97,13 @@
     <string name="notion_token_field">Integration token</string>
     <string name="notion_parent_field">Page (link or id)</string>
 
+    <string name="people_title">People</string>
+    <string name="people_empty">Nobody yet. Names appear once conversations mention people and the model puts them into memory.</string>
+    <string name="people_open">facts and recordings</string>
+    <string name="person_facts">What is known</string>
+    <string name="person_tasks">Tasks</string>
+    <string name="person_recordings">Where mentioned</string>
+    <string name="agent_search">Search recordings</string>
     <string name="ask_title">Ask</string>
     <string name="ask_hint">For example: what did I promise Anna?</string>
     <string name="ask_action">Ask</string>
