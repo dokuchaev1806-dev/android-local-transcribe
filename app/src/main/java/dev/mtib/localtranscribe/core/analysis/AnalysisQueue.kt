@@ -1,0 +1,94 @@
+package dev.mtib.localtranscribe.core.analysis
+
+import android.content.Context
+import dev.mtib.localtranscribe.core.session.RecordingRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Analyzes saved recordings one at a time, oldest first, while the app (or its recording service) is
+ * alive. Work is resumable by design: a finished recording gets recordings/<id>/analysis.json, so a
+ * process kill or a failed request just means the next run picks up where this one stopped.
+ */
+object AnalysisQueue {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var job: Job? = null
+    private var appContext: Context? = null
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    /** The id analyzed last, so lists can refresh the moment new notes land. */
+    private val _lastAnalyzedId = MutableStateFlow<String?>(null)
+    val lastAnalyzedId: StateFlow<String?> = _lastAnalyzedId.asStateFlow()
+
+    sealed interface State {
+        data object Idle : State
+        data class Running(val done: Int, val total: Int) : State
+        data object NoKey : State
+        data class Failed(val message: String) : State
+    }
+
+    /** Starts or resumes the queue; safe to call on every app start and after each saved recording. */
+    fun start(context: Context) {
+        appContext = context.applicationContext
+        if (job?.isActive == true) return
+        job = scope.launch { run() }
+    }
+
+    private suspend fun run() {
+        val ctx = appContext ?: return
+        val apiKey = ApiKeyStore.load(ctx)
+        if (apiKey.isNullOrBlank()) {
+            _state.value = State.NoKey
+            return
+        }
+        val model = ApiKeyStore.model(ctx)
+        val repository = RecordingRepository(ctx)
+        val store = AnalysisStore(ctx)
+
+        val pending = repository.list()
+            .filter { it.transcript.isNotBlank() }
+            .filter {
+                val record = store.get(it.id)
+                record == null || record.mayRetry
+            }
+            .reversed()
+
+        if (pending.isEmpty()) {
+            _state.value = State.Idle
+            return
+        }
+
+        var done = 0
+        for (session in pending) {
+            _state.value = State.Running(done = done, total = pending.size)
+            try {
+                val analysis = DeepSeekClient.analyze(apiKey, model, session.transcript)
+                store.recordSuccess(session.id, analysis)
+                done++
+                _lastAnalyzedId.value = session.id
+            } catch (e: DeepSeekClient.Failure) {
+                store.recordFailure(session.id, store.get(session.id), e.message ?: "Ошибка разбора")
+                if (!e.retryable) {
+                    _state.value = State.Failed(e.message ?: "Ошибка разбора")
+                    return
+                }
+                delay(RETRY_DELAY_MS)
+                continue
+            }
+            delay(BETWEEN_REQUESTS_MS)
+        }
+        _state.value = State.Idle
+    }
+
+    private const val BETWEEN_REQUESTS_MS = 1_500L
+    private const val RETRY_DELAY_MS = 5_000L
+}

@@ -1,0 +1,130 @@
+package dev.mtib.localtranscribe.core.analysis
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Turns one recording's transcript into structured notes with DeepSeek's chat completions API.
+ * This is the only place in the app that touches the network, and it only ever sends text.
+ */
+object DeepSeekClient {
+    private const val ENDPOINT = "https://api.deepseek.com/v1/chat/completions"
+    private const val MAX_TRANSCRIPT_CHARS = 24_000
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        encodeDefaults = true
+        explicitNulls = false
+    }
+
+    /** A failed request: [retryable] is false for auth/quota problems where retrying won't help. */
+    class Failure(message: String, val retryable: Boolean) : Exception(message)
+
+    fun analyze(apiKey: String, model: String, transcript: String): Analysis {
+        val text = transcript.trim()
+        if (text.isBlank()) return Analysis(model = model, analyzedAt = System.currentTimeMillis())
+
+        val request = ChatRequest(
+            model = model,
+            messages = listOf(
+                Message(role = "system", content = SYSTEM_PROMPT),
+                Message(role = "user", content = userPrompt(text.take(MAX_TRANSCRIPT_CHARS))),
+            ),
+            response_format = ResponseFormat(type = "json_object"),
+        )
+        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request))
+        val parsed = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }
+            .getOrElse { throw Failure("Не удалось прочитать ответ DeepSeek", retryable = true) }
+        val content = parsed.choices.firstOrNull()?.message?.content
+            ?: throw Failure("DeepSeek вернул пустой ответ", retryable = true)
+        val analysis = runCatching { json.decodeFromString(Analysis.serializer(), stripFences(content)) }
+            .getOrElse { throw Failure("DeepSeek вернул не JSON разбора", retryable = true) }
+        return analysis.copy(model = model, analyzedAt = System.currentTimeMillis())
+    }
+
+    private fun post(apiKey: String, body: String): String {
+        val connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20_000
+            readTimeout = 120_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+        }
+        try {
+            connection.outputStream.use { it.write(body.toByteArray()) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw Failure(messageFor(code, response), retryable = code == 429 || code >= 500)
+            return response
+        } catch (e: IOException) {
+            throw Failure("Нет связи с DeepSeek: ${e.message ?: "сеть недоступна"}", retryable = true)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun messageFor(code: Int, body: String): String = when (code) {
+        401 -> "DeepSeek не принял ключ (401)"
+        402 -> "На счёте DeepSeek закончились средства (402)"
+        429 -> "Слишком много запросов к DeepSeek (429)"
+        else -> "DeepSeek ответил $code: " + body.take(200)
+    }
+
+    private fun stripFences(content: String): String {
+        val text = content.trim()
+        if (!text.startsWith("```")) return text
+        return text.removePrefix("```json").removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+    }
+
+    private fun userPrompt(transcript: String): String = """
+        Разбери расшифровку разговора и верни один JSON-объект:
+        {"summary": "...", "important": ["..."], "events": ["..."], "tasks": [{"text": "...", "due": null}], "topics": ["..."]}
+
+        Правила:
+        - summary — 1–3 предложения о сути разговора;
+        - important — то, что стоит запомнить: факты, договорённости, цифры, имена;
+        - events — события и встречи, если в тексте названы дата или время;
+        - tasks — поручения и обещания, due — срок словами или null;
+        - topics — 2–5 коротких тем;
+        - чего нет в тексте — оставь пустым, не выдумывай.
+
+        Расшифровка:
+        $transcript
+    """.trimIndent()
+
+    private const val SYSTEM_PROMPT =
+        "Ты разбираешь расшифровку разговора на русском языке. Отвечай строго одним JSON-объектом " +
+            "без пояснений и без markdown."
+
+    @Serializable
+    private data class ChatRequest(
+        val model: String,
+        val messages: List<Message>,
+        val temperature: Double = 0.2,
+        val response_format: ResponseFormat,
+    )
+
+    @Serializable
+    private data class Message(val role: String, val content: String)
+
+    @Serializable
+    private data class ResponseFormat(val type: String)
+
+    @Serializable
+    private data class ChatResponse(val choices: List<Choice> = emptyList())
+
+    @Serializable
+    private data class Choice(val message: MessageContent = MessageContent())
+
+    @Serializable
+    private data class MessageContent(val content: String? = null)
+}

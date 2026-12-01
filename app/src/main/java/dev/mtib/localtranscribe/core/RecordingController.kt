@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 import dev.mtib.localtranscribe.core.audio.WavWriter
 import java.util.Calendar
 import kotlin.math.abs
@@ -213,6 +214,7 @@ object RecordingController {
             )
             currentId = null
             _lastCompletedId.value = id
+            appContext?.let { AnalysisQueue.start(it) }
             return id
         } finally {
             _isFinalizing.value = false

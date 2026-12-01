@@ -3,6 +3,8 @@ package dev.mtib.localtranscribe.phone
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.mtib.localtranscribe.core.analysis.Analysis
+import dev.mtib.localtranscribe.core.analysis.AnalysisStore
 import dev.mtib.localtranscribe.core.session.RecordingRepository
 import dev.mtib.localtranscribe.core.session.RecordingSession
 import kotlinx.coroutines.Dispatchers
@@ -12,12 +14,16 @@ import kotlinx.coroutines.launch
 
 class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
     val repository = RecordingRepository(app)
+    private val analyses = AnalysisStore(app)
 
     private val _sessions = MutableStateFlow<List<RecordingSession>>(emptyList())
     val sessions = _sessions.asStateFlow()
 
     private val _audioBytes = MutableStateFlow(0L)
     val audioBytes = _audioBytes.asStateFlow()
+
+    private val _notes = MutableStateFlow<Map<String, Analysis>>(emptyMap())
+    val notes = _notes.asStateFlow()
 
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -33,8 +39,14 @@ class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun notesFor(id: String): Analysis? = _notes.value[id]
+
     private fun load() {
-        _sessions.value = repository.list()
+        val sessions = repository.list()
+        _sessions.value = sessions
         _audioBytes.value = repository.audioBytes()
+        _notes.value = sessions.mapNotNull { session ->
+            analyses.get(session.id)?.analysis?.let { session.id to it }
+        }.toMap()
     }
 }

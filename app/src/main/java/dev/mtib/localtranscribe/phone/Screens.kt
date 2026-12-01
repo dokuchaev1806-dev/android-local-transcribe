@@ -66,6 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.mtib.localtranscribe.R
 import dev.mtib.localtranscribe.core.RecordingController
+import dev.mtib.localtranscribe.core.analysis.Analysis
+import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
+import dev.mtib.localtranscribe.core.analysis.AnalysisStore
 import dev.mtib.localtranscribe.core.export.ShareHelper
 import dev.mtib.localtranscribe.core.session.RecordingSession
 import dev.mtib.localtranscribe.phone.ui.DayGroup
@@ -94,7 +97,11 @@ fun RecordingListScreen(
     // Refresh on entry and again the instant a new session is saved (so it appears immediately).
     val lastCompleted by RecordingController.lastCompletedId.collectAsState()
     LaunchedEffect(lastCompleted) { vm.refresh() }
+    val lastAnalyzed by AnalysisQueue.lastAnalyzedId.collectAsState()
+    LaunchedEffect(lastAnalyzed) { if (lastAnalyzed != null) vm.refresh() }
     val sessions by vm.sessions.collectAsState()
+    val notes by vm.notes.collectAsState()
+    val context = LocalContext.current
 
     val recording by RecordingController.isRecording.collectAsState()
     val preparing by RecordingController.isPreparing.collectAsState()
@@ -128,6 +135,10 @@ fun RecordingListScreen(
                 onToggle = onToggleDayMode,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
             )
+            AnalysisKeyCard(
+                context = context,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            )
             if (!active && sessions.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
@@ -157,7 +168,7 @@ fun RecordingListScreen(
                     groups.forEach { group ->
                         item(key = "day-${group.dayStart}") { DayHeader(group) }
                         items(group.sessions, key = { it.id }) { session ->
-                            RecordingCard(session) { onOpen(session.id) }
+                            RecordingCard(session, notes[session.id]) { onOpen(session.id) }
                         }
                     }
                     item(key = "storage") {
@@ -318,7 +329,7 @@ private fun OngoingCard(
 }
 
 @Composable
-private fun RecordingCard(session: RecordingSession, onClick: () -> Unit) {
+private fun RecordingCard(session: RecordingSession, analysis: Analysis?, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -343,12 +354,16 @@ private fun RecordingCard(session: RecordingSession, onClick: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(
-                session.transcript.ifBlank { stringResource(R.string.no_speech) },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (analysis != null && analysis.summary.isNotBlank()) {
+                AnalysisSummaryLine(analysis)
+            } else {
+                Text(
+                    session.transcript.ifBlank { stringResource(R.string.no_speech) },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -451,6 +466,12 @@ fun RecordingDetailScreen(
     val context = LocalContext.current
     var session by remember { mutableStateOf<RecordingSession?>(null) }
     LaunchedEffect(id) { session = vm.repository.get(id) }
+
+    var analysis by remember { mutableStateOf<Analysis?>(null) }
+    val lastAnalyzed by AnalysisQueue.lastAnalyzedId.collectAsState()
+    LaunchedEffect(id, lastAnalyzed) {
+        analysis = withContext(Dispatchers.IO) { AnalysisStore(context).get(id)?.analysis }
+    }
 
     val player = remember { MediaPlayer() }
     var prepared by remember { mutableStateOf(false) }
@@ -600,6 +621,11 @@ fun RecordingDetailScreen(
                         fontSize = 17.sp,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
+                    val notes = analysis
+                    if (notes != null && !notes.isEmpty) {
+                        Spacer(Modifier.height(24.dp))
+                        AnalysisSections(notes)
+                    }
                 }
             }
         }

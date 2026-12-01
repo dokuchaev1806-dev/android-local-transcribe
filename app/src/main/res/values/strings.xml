@@ -51,6 +51,24 @@
     <string name="size_gb">%1$.1f ГБ</string>
     <string name="share_chooser">Поделиться записью</string>
 
+    <string name="analysis_title">Разбор DeepSeek</string>
+    <string name="analysis_key_set">Ключ сохранён · %1$s</string>
+    <string name="analysis_key_missing">Без ключа разбор не работает — вставьте ключ DeepSeek.</string>
+    <string name="analysis_running">Разбираю: %1$d из %2$d</string>
+    <string name="analysis_key_title">Ключ DeepSeek</string>
+    <string name="analysis_key_hint">Ключ лежит на телефоне зашифрованным. В DeepSeek уходит только текст расшифровки, аудио остаётся у вас.</string>
+    <string name="analysis_key_field">Ключ API</string>
+    <string name="analysis_model_field">Модель</string>
+    <string name="analysis_summary">О чём говорили</string>
+    <string name="analysis_important">Важное</string>
+    <string name="analysis_events">События</string>
+    <string name="analysis_tasks">Задачи</string>
+    <string name="analysis_topics">Темы: %1$s</string>
+    <string name="action_change">Изменить</string>
+    <string name="action_enter_key">Ввести ключ</string>
+    <string name="action_remove_key">Удалить ключ</string>
+    <string name="action_save">Сохранить</string>
+
     <string name="delete_title">Удалить запись?</string>
     <string name="delete_text">Аудио и расшифровка будут удалены безвозвратно.</string>
 </resources>

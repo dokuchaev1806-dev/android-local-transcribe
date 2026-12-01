@@ -7,7 +7,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- Intentionally NO android.permission.INTERNET: the app is fully on-device. -->
+    <!-- Network is used for exactly one thing: sending transcript text to DeepSeek for analysis.
+         Audio never leaves the device. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
 

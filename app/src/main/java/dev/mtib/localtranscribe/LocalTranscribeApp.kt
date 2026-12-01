@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 
 class LocalTranscribeApp : Application() {
     override fun onCreate() {
@@ -16,6 +17,7 @@ class LocalTranscribeApp : Application() {
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
+        AnalysisQueue.start(this)
     }
 
     companion object {

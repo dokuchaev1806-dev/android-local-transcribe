@@ -5,11 +5,19 @@ with a bundled **Parakeet-TDT v3** model via **sherpa-onnx**, shows a live wavef
 and lets you play back / export recordings. **Phone-only** (any Android Auto code was removed on
 purpose — it can't be sideloaded onto the target device; don't re-add it).
 
-## Non-negotiable: stays offline
-The app declares **no `INTERNET` permission** and `allowBackup="false"`. This is a product
-guarantee, not an accident. Never add a networking library, analytics, crash reporting, or the
-`INTERNET` permission. Model/AAR come from the build host at build time, never from the app at
-runtime.
+## Network: analysis only
+`INTERNET` exists for exactly one call: sending a recording's **transcript text** to DeepSeek
+(`core/analysis/DeepSeekClient`, `https://api.deepseek.com/v1/chat/completions`) to get summary,
+important points, events, tasks and topics. Audio never leaves the device, and recording plus
+transcription stay fully on-device.
+
+- The key lives in `ApiKeyStore`: AES/GCM with a key from the Android Keystore; the model name is
+  stored in the clear.
+- No analytics, crash reporting, telemetry or any other endpoint. Don't add any.
+- `AnalysisQueue` walks recordings oldest-first while the process is alive, writes
+  `recordings/<id>/analysis.json`, and is resumable: a kill or a failed request just means the next
+  run continues. Auth/quota failures stop the queue until the key changes; network errors retry.
+
 
 ## Stack / versions (source of truth: `app/build.gradle.kts`, `gradle/wrapper`)
 - Kotlin 2.0.21, Jetpack **Compose** (BOM 2024.10.01), AGP **8.7.3**, Gradle **8.11.1**.
@@ -50,6 +58,9 @@ core/
   asr/ModelInstaller    extracts bundled model assets to filesDir on first run (mmap-friendly).
   audio/                AudioSource iface; PhoneAudioSource (AudioRecord, VOICE_RECOGNITION pinned to
                         built-in mic); WavWriter (streaming PCM16 WAV).
+  analysis/             ApiKeyStore (Keystore-encrypted key), DeepSeekClient (the only network call),
+                        AnalysisStore (recordings/<id>/analysis.json), AnalysisQueue (sequential,
+                        resumable worker started from the Application and after each saved recording).
   session/              RecordingRepository (filesDir/recordings/<id>/{audio.wav,transcript.txt,
                         meta.json}) + RecordingMeta (kotlinx.serialization). Prunes WAVs older
                         than 7 days (meta.audioDeleted, transcript kept) at most once per 12 h.

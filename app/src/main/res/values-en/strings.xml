@@ -50,6 +50,24 @@
     <string name="size_gb">%1$.1f GB</string>
     <string name="share_chooser">Share recording</string>
 
+    <string name="analysis_title">DeepSeek notes</string>
+    <string name="analysis_key_set">Key saved · %1$s</string>
+    <string name="analysis_key_missing">No key yet — paste a DeepSeek key to turn notes on.</string>
+    <string name="analysis_running">Analyzing: %1$d of %2$d</string>
+    <string name="analysis_key_title">DeepSeek key</string>
+    <string name="analysis_key_hint">The key is stored encrypted on the phone. Only the transcript text is sent to DeepSeek; audio stays here.</string>
+    <string name="analysis_key_field">API key</string>
+    <string name="analysis_model_field">Model</string>
+    <string name="analysis_summary">What it was about</string>
+    <string name="analysis_important">Important</string>
+    <string name="analysis_events">Events</string>
+    <string name="analysis_tasks">Tasks</string>
+    <string name="analysis_topics">Topics: %1$s</string>
+    <string name="action_change">Change</string>
+    <string name="action_enter_key">Enter key</string>
+    <string name="action_remove_key">Remove key</string>
+    <string name="action_save">Save</string>
+
     <string name="delete_title">Delete recording?</string>
     <string name="delete_text">This permanently deletes the audio and transcript. Can\'t be undone.</string>
 </resources>
