@@ -103,6 +103,11 @@
     <string name="ask_no_hits">Nothing found. Try different words.</string>
     <string name="ask_error">Failed: %1$s</string>
 
+    <string name="processing_title">Analyzing recordings: %1$d of %2$d</string>
+    <string name="summary_today">Today</string>
+    <string name="summary_tasks">Tasks: %1$d</string>
+    <string name="summary_important">Important: %1$s</string>
+
     <string name="delete_title">Delete recording?</string>
     <string name="delete_text">This permanently deletes the audio and transcript. Can\'t be undone.</string>
 </resources>

@@ -14,9 +14,15 @@ transcription stay fully on-device.
 - The key lives in `ApiKeyStore`: AES/GCM with a key from the Android Keystore; the model name is
   stored in the clear.
 - No analytics, crash reporting, telemetry or any other endpoint. Don't add any.
-- `AnalysisQueue` walks recordings oldest-first while the process is alive, writes
-  `recordings/<id>/analysis.json`, and is resumable: a kill or a failed request just means the next
-  run continues. Auth/quota failures stop the queue until the key changes; network errors retry.
+- `AnalysisQueue` walks recordings oldest-first, writes `recordings/<id>/analysis.json`, and is
+  resumable: a kill, a failed request or the user leaving the screen just means the next run
+  continues where this one stopped. Auth/quota failures stop the queue until the key changes;
+  network errors retry.
+- Deliberate split: in the background the app only records and transcribes. Analysis, memory and
+  Notion run **only while the app's own UI is on screen** (`AppVisibility`, set from
+  MainActivity.onStart/onStop), so a day of listening doesn't also spend battery or tokens.
+- The whole transcript goes to DeepSeek (`MAX_TRANSCRIPT_CHARS = 48k`), and "Ask" sends the full
+  text of up to eight matching recordings within a 40k-character budget.
 
 
 ## Stack / versions (source of truth: `app/build.gradle.kts`, `gradle/wrapper`)

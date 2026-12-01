@@ -24,7 +24,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import dev.mtib.localtranscribe.core.AppVisibility
 import dev.mtib.localtranscribe.core.RecordingController
+import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 import dev.mtib.localtranscribe.phone.ui.LocalTranscribeTheme
 
 class MainActivity : ComponentActivity() {
@@ -43,6 +45,18 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.visible = true
+        AnalysisQueue.start(this)
+    }
+
+    override fun onStop() {
+        AppVisibility.visible = false
+        AnalysisQueue.stop()
+        super.onStop()
     }
 
     private fun handleIntent(intent: Intent?) {

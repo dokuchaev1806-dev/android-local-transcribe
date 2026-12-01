@@ -48,6 +48,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -83,6 +84,7 @@ import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 import dev.mtib.localtranscribe.core.analysis.AnalysisStore
 import dev.mtib.localtranscribe.core.export.ShareHelper
 import dev.mtib.localtranscribe.core.session.RecordingSession
+import dev.mtib.localtranscribe.core.tasks.TaskEntry
 import dev.mtib.localtranscribe.phone.ui.DayGroup
 import dev.mtib.localtranscribe.phone.ui.IconBadge
 import dev.mtib.localtranscribe.phone.ui.MetaChip
@@ -120,7 +122,9 @@ fun RecordingListScreen(
     LaunchedEffect(lastAnalyzed) { if (lastAnalyzed != null) vm.refresh() }
     val sessions by vm.sessions.collectAsState()
     val notes by vm.notes.collectAsState()
-    val openTasksCount = vm.tasks.collectAsState().value.count { !it.done }
+    val tasks by vm.tasks.collectAsState()
+    val queueState by AnalysisQueue.state.collectAsState()
+    val openTasksCount = tasks.count { !it.done }
 
     val recording by RecordingController.isRecording.collectAsState()
     val preparing by RecordingController.isPreparing.collectAsState()
@@ -135,6 +139,15 @@ fun RecordingListScreen(
     val audioBytes by vm.audioBytes.collectAsState()
 
     val groups = remember(sessions) { groupByDay(sessions) }
+    val todayMs = remember(sessions) {
+        sessions.filter { isToday(it.meta.createdAt) }.sumOf { it.meta.durationMs }
+    }
+    val nextTask = remember(tasks) {
+        tasks.filter { !it.done }.minByOrNull { it.dueAt ?: Long.MAX_VALUE }
+    }
+    val latestImportant = remember(sessions, notes) {
+        sessions.firstNotNullOfOrNull { session -> notes[session.id]?.important?.firstOrNull() }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -213,6 +226,24 @@ fun RecordingListScreen(
                 onToggle = onToggleDayMode,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
             )
+            val running = queueState as? AnalysisQueue.State.Running
+            if (running != null) {
+                ProcessingPanel(
+                    done = running.done,
+                    total = running.total,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                )
+            }
+            if (sessions.isNotEmpty() && !active) {
+                SummaryCard(
+                    todayMs = todayMs,
+                    openTasks = openTasksCount,
+                    nextTask = nextTask,
+                    important = latestImportant,
+                    onOpenTasks = onOpenTasks,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                )
+            }
             if (!active && sessions.isEmpty()) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().padding(horizontal = 40.dp),
@@ -262,6 +293,86 @@ fun RecordingListScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProcessingPanel(done: Int, total: Int, modifier: Modifier = Modifier) {
+    Panel(modifier, container = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(
+                stringResource(R.string.processing_title, done, total),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { if (total > 0) done.toFloat() / total else 0f },
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    todayMs: Long,
+    openTasks: Int,
+    nextTask: TaskEntry?,
+    important: String?,
+    onOpenTasks: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Panel(modifier) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.summary_today),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    formatDurationHm(todayMs),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (openTasks > 0) {
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onOpenTasks),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MetaChip(
+                        icon = Icons.Filled.CheckCircle,
+                        text = stringResource(R.string.summary_tasks, openTasks),
+                        tint = MaterialTheme.colorScheme.tertiary,
+                    )
+                    val task = nextTask
+                    if (task != null) {
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            task.text,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            if (important != null) {
+                Text(
+                    stringResource(R.string.summary_important, important),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

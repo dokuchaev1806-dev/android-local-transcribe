@@ -4,7 +4,6 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
-import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 import dev.mtib.localtranscribe.core.export.ExportWriter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +29,6 @@ class LocalTranscribeApp : Application() {
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(tasks)
         }
-        AnalysisQueue.start(this)
         scope.launch { runCatching { ExportWriter.exportAll(this@LocalTranscribeApp) } }
     }
 

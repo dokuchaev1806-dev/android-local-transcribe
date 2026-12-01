@@ -214,7 +214,7 @@ object RecordingController {
             )
             currentId = null
             _lastCompletedId.value = id
-            appContext?.let { AnalysisQueue.start(it) }
+            if (AppVisibility.visible) appContext?.let { AnalysisQueue.start(it) }
             return id
         } finally {
             _isFinalizing.value = false

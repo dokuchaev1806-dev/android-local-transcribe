@@ -15,7 +15,7 @@ import java.util.Locale
  */
 object DeepSeekClient {
     private const val ENDPOINT = "https://api.deepseek.com/v1/chat/completions"
-    private const val MAX_TRANSCRIPT_CHARS = 24_000
+    private const val MAX_TRANSCRIPT_CHARS = 48_000
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -74,10 +74,15 @@ object DeepSeekClient {
     }
 
     private fun askPrompt(question: String, fragments: List<String>): String {
-        val context = fragments.mapIndexed { index, text ->
-            "[${index + 1}] " + text.take(ASK_FRAGMENT_CHARS)
-        }.joinToString("\n\n")
-        return "Вопрос: $question\n\nФрагменты расшифровок:\n$context"
+        val builder = StringBuilder("Вопрос: $question\n\nФрагменты расшифровок:\n")
+        var used = 0
+        fragments.forEachIndexed { index, text ->
+            if (used >= ASK_BUDGET_CHARS) return@forEachIndexed
+            val piece = text.take(ASK_BUDGET_CHARS - used)
+            builder.append("\n[").append(index + 1).append("] ").append(piece).append('\n')
+            used += piece.length
+        }
+        return builder.toString()
     }
 
     private fun post(apiKey: String, body: String): String {
@@ -172,7 +177,7 @@ object DeepSeekClient {
             "Ссылайся на фрагменты номерами в квадратных скобках, например [1]. " +
             "Если ответа в тексте нет — прямо скажи, что не нашёл."
 
-    private const val ASK_FRAGMENT_CHARS = 1_800
+    private const val ASK_BUDGET_CHARS = 40_000
 
     @Serializable
     private data class ChatRequest(

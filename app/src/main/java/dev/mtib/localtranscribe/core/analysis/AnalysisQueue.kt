@@ -47,6 +47,13 @@ object AnalysisQueue {
         job = scope.launch { run() }
     }
 
+    /** Stops processing when the app leaves the screen; the checkpoint makes resuming free. */
+    fun stop() {
+        job?.cancel()
+        job = null
+        _state.value = State.Idle
+    }
+
     private suspend fun run() {
         val ctx = appContext ?: return
         val apiKey = ApiKeyStore.load(ctx)

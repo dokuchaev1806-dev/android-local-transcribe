@@ -77,7 +77,7 @@ fun AskScreen(
         searched = true
         scope.launch {
             val index = SearchIndex(context)
-            val found = withContext(Dispatchers.IO) { index.search(question) }
+            val found = withContext(Dispatchers.IO) { index.search(question, limit = 8) }
             hits = found
             val key = ApiKeyStore.load(context)
             if (found.isEmpty() || key.isNullOrBlank()) {
@@ -86,7 +86,7 @@ fun AskScreen(
             }
             val model = ApiKeyStore.model(context)
             val fragments = found.map { hit ->
-                "${formatTimestamp(hit.session.meta.createdAt)}: ${hit.session.transcript}"
+                "${formatTimestamp(hit.session.meta.createdAt)}: ${hit.session.transcript.trim()}"
             }
             runCatching {
                 withContext(Dispatchers.IO) { DeepSeekClient.ask(key, model, question, fragments) }
