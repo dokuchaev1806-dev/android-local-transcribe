@@ -23,6 +23,12 @@ class LocalTranscribeApp : Application() {
                 NotificationManager.IMPORTANCE_LOW,
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            val tasks = NotificationChannel(
+                TASK_CHANNEL_ID,
+                getString(R.string.tasks_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            )
+            getSystemService(NotificationManager::class.java).createNotificationChannel(tasks)
         }
         AnalysisQueue.start(this)
         scope.launch { runCatching { ExportWriter.exportAll(this@LocalTranscribeApp) } }
@@ -30,5 +36,6 @@ class LocalTranscribeApp : Application() {
 
     companion object {
         const val RECORDING_CHANNEL_ID = "recording"
+        const val TASK_CHANNEL_ID = "tasks"
     }
 }

@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 data class AnalysisTask(
     val text: String,
     val due: String? = null,
+    /** Resolved moment for a reminder, epoch millis; null when the text names no usable time. */
+    val dueAt: Long? = null,
 )
 
 /** One durable fact worth keeping beyond the chunk it was said in. */
@@ -22,6 +24,7 @@ data class Analysis(
     val important: List<String> = emptyList(),
     val events: List<String> = emptyList(),
     val tasks: List<AnalysisTask> = emptyList(),
+    val completed: List<String> = emptyList(),
     val topics: List<String> = emptyList(),
     val facts: List<MemoryFact> = emptyList(),
     val model: String = "",

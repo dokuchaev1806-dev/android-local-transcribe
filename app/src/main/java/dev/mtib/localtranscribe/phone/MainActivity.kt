@@ -30,12 +30,13 @@ import dev.mtib.localtranscribe.phone.ui.LocalTranscribeTheme
 class MainActivity : ComponentActivity() {
     private val openActive = mutableStateOf(false)
     private val startNew = mutableStateOf(false)
+    private val openTasks = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleIntent(intent)
-        setContent { LocalTranscribeTheme { AppNav(openActive, startNew) } }
+        setContent { LocalTranscribeTheme { AppNav(openActive, startNew, openTasks) } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -46,17 +47,23 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN_ACTIVE, false) == true) openActive.value = true
+        if (intent?.getBooleanExtra(EXTRA_OPEN_TASKS, false) == true) openTasks.value = true
         if (intent?.action == ACTION_NEW_RECORDING) startNew.value = true
     }
 
     companion object {
         const val EXTRA_OPEN_ACTIVE = "open_active"
+        const val EXTRA_OPEN_TASKS = "open_tasks"
         const val ACTION_NEW_RECORDING = "dev.mtib.localtranscribe.NEW_RECORDING"
     }
 }
 
 @Composable
-private fun AppNav(openActive: MutableState<Boolean>, startNew: MutableState<Boolean>) {
+private fun AppNav(
+    openActive: MutableState<Boolean>,
+    startNew: MutableState<Boolean>,
+    openTasks: MutableState<Boolean>,
+) {
     val nav = rememberNavController()
     val vm: RecordingsViewModel = viewModel()
     val context = LocalContext.current
@@ -119,6 +126,14 @@ private fun AppNav(openActive: MutableState<Boolean>, startNew: MutableState<Boo
         }
     }
 
+    // A task reminder opens the task list.
+    LaunchedEffect(openTasks.value) {
+        if (openTasks.value) {
+            nav.navigate("tasks")
+            openTasks.value = false
+        }
+    }
+
     NavHost(
         navController = nav,
         startDestination = "list",
@@ -134,7 +149,15 @@ private fun AppNav(openActive: MutableState<Boolean>, startNew: MutableState<Boo
                 onOpen = { id -> nav.navigate("detail/$id") },
                 onOpenActive = { nav.navigate("active") },
                 onToggleDayMode = { onToggleDayMode(it) },
+                onOpenTasks = { nav.navigate("tasks") },
+                onOpenSettings = { nav.navigate("settings") },
             )
+        }
+        composable("tasks") {
+            TasksScreen(vm = vm, onBack = { nav.popBackStack() })
+        }
+        composable("settings") {
+            SettingsScreen(context = context, onBack = { nav.popBackStack() })
         }
         composable("active") {
             ActiveRecordingScreen(

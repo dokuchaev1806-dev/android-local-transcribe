@@ -63,10 +63,15 @@ core/
                         resumable worker started from the Application and after each saved recording).
   memory/               MemoryStore: durable facts merged by a normalized key (mentions counted,
                         300 newest kept), fed back into the analysis prompt as "what is known".
-  export/               ShareHelper (share sheet) and ExportWriter, which publishes memory.md, one
-                        markdown file per day, append-only transcripts and index.json under
-                        Download/Запись via MediaStore (Q+), so the assistant can read the phone's
-                        own storage directly.
+  tasks/                TaskStore (deduplicated ledger with done-flags; matches spoken "уже
+                        отправил" to known tasks) and TaskReminders (inexact AlarmManager alarms).
+  notion/               NotionKeyStore (Keystore-encrypted token + parent page), NotionClient
+                        (pages, blocks, to-do checkboxes), NotionSync (incremental per-day pages and
+                        one memory page; remembers page/block ids so nothing is duplicated).
+  export/               ShareHelper (share sheet) and ExportWriter, which publishes memory.md,
+                        задачи.md, one markdown file per day, append-only transcripts and index.json
+                        under Download/Запись via MediaStore (Q+), so the assistant can read the
+                        phone's own storage directly.
   session/              RecordingRepository (filesDir/recordings/<id>/{audio.wav,transcript.txt,
                         meta.json}) + RecordingMeta (kotlinx.serialization). Prunes WAVs older
                         than 7 days (meta.audioDeleted, transcript kept) at most once per 12 h.

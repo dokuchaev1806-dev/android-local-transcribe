@@ -3,7 +3,9 @@ package dev.mtib.localtranscribe.core.analysis
 import android.content.Context
 import dev.mtib.localtranscribe.core.export.ExportWriter
 import dev.mtib.localtranscribe.core.memory.MemoryStore
+import dev.mtib.localtranscribe.core.notion.NotionSync
 import dev.mtib.localtranscribe.core.session.RecordingRepository
+import dev.mtib.localtranscribe.core.tasks.TaskStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -56,6 +58,7 @@ object AnalysisQueue {
         val repository = RecordingRepository(ctx)
         val store = AnalysisStore(ctx)
         val memory = MemoryStore(ctx)
+        val taskStore = TaskStore(ctx)
 
         val pending = repository.list()
             .filter { it.transcript.isNotBlank() }
@@ -80,9 +83,14 @@ object AnalysisQueue {
                     model = model,
                     transcript = session.transcript,
                     known = memory.recentForPrompt(),
+                    openTasks = taskStore.openTexts(),
+                    recordedAt = session.meta.createdAt,
                 )
                 store.recordSuccess(session.id, analysis)
                 memory.add(analysis.facts, session.id)
+                taskStore.sync()
+                taskStore.applyCompletions(analysis.completed)
+                NotionSync.push(ctx)
                 analyzed++
                 done++
                 _lastAnalyzedId.value = session.id

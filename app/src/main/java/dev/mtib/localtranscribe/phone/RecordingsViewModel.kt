@@ -5,8 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.mtib.localtranscribe.core.analysis.Analysis
 import dev.mtib.localtranscribe.core.analysis.AnalysisStore
+import dev.mtib.localtranscribe.core.notion.NotionSync
 import dev.mtib.localtranscribe.core.session.RecordingRepository
 import dev.mtib.localtranscribe.core.session.RecordingSession
+import dev.mtib.localtranscribe.core.tasks.TaskEntry
+import dev.mtib.localtranscribe.core.tasks.TaskReminders
+import dev.mtib.localtranscribe.core.tasks.TaskStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +19,7 @@ import kotlinx.coroutines.launch
 class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
     val repository = RecordingRepository(app)
     private val analyses = AnalysisStore(app)
+    private val tasks = TaskStore(app)
 
     private val _sessions = MutableStateFlow<List<RecordingSession>>(emptyList())
     val sessions = _sessions.asStateFlow()
@@ -25,10 +30,27 @@ class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
     private val _notes = MutableStateFlow<Map<String, Analysis>>(emptyMap())
     val notes = _notes.asStateFlow()
 
+    private val _tasks = MutableStateFlow<List<TaskEntry>>(emptyList())
+    val tasks = _tasks.asStateFlow()
+
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
             repository.pruneOldAudio()
             load()
+            syncTasks()
+        }
+    }
+
+    fun refreshTasks() {
+        viewModelScope.launch(Dispatchers.IO) { syncTasks() }
+    }
+
+    fun setTaskDone(key: String, done: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            tasks.setDone(key, done)
+            _tasks.value = tasks.all()
+            TaskReminders.reschedule(getApplication())
+            if (done) NotionSync.markDone(getApplication(), key)
         }
     }
 
@@ -40,6 +62,12 @@ class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun notesFor(id: String): Analysis? = _notes.value[id]
+
+    private fun syncTasks() {
+        tasks.sync()
+        _tasks.value = tasks.all()
+        TaskReminders.reschedule(getApplication())
+    }
 
     private fun load() {
         val sessions = repository.list()

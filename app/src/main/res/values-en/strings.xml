@@ -69,6 +69,29 @@
     <string name="action_enter_key">Enter key</string>
     <string name="action_remove_key">Remove key</string>
     <string name="action_save">Save</string>
+    <string name="action_back">Back</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+
+    <string name="settings_title">Settings</string>
+
+    <string name="tasks_title">Tasks</string>
+    <string name="tasks_channel_name">Task reminders</string>
+    <string name="tasks_empty">No tasks yet. They appear on their own when a conversation contains an errand or a promise.</string>
+    <string name="tasks_with_due">With a due date</string>
+    <string name="tasks_without_due">No due date</string>
+    <string name="tasks_done">Done</string>
+    <string name="task_reminder_title">Task</string>
+
+    <string name="notion_title">Notion</string>
+    <string name="notion_missing">Not connected: paste an integration token and the page to write to.</string>
+    <string name="notion_ready">Connected. Waiting for the first recording.</string>
+    <string name="notion_pushed">Sent: %1$d pages, %2$d blocks</string>
+    <string name="notion_up_to_date">Everything is already sent</string>
+    <string name="notion_dialog_title">Connect Notion</string>
+    <string name="notion_hint">Create an integration at notion.so/my-integrations, open the target page → ⋯ → Connections → connect the integration, then paste the token and the page link.</string>
+    <string name="notion_token_field">Integration token</string>
+    <string name="notion_parent_field">Page (link or id)</string>
 
     <string name="delete_title">Delete recording?</string>
     <string name="delete_text">This permanently deletes the audio and transcript. Can\'t be undone.</string>

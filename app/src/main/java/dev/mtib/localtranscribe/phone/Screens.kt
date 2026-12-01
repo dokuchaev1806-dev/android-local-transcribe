@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VolumeOff
@@ -107,6 +108,8 @@ fun RecordingListScreen(
     onOpen: (String) -> Unit,
     onOpenActive: () -> Unit,
     onToggleDayMode: (Boolean) -> Unit,
+    onOpenTasks: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     // Refresh on entry and again the instant a new session is saved (so it appears immediately).
     val lastCompleted by RecordingController.lastCompletedId.collectAsState()
@@ -115,7 +118,7 @@ fun RecordingListScreen(
     LaunchedEffect(lastAnalyzed) { if (lastAnalyzed != null) vm.refresh() }
     val sessions by vm.sessions.collectAsState()
     val notes by vm.notes.collectAsState()
-    val context = LocalContext.current
+    val openTasksCount = vm.tasks.collectAsState().value.count { !it.done }
 
     val recording by RecordingController.isRecording.collectAsState()
     val preparing by RecordingController.isPreparing.collectAsState()
@@ -150,6 +153,29 @@ fun RecordingListScreen(
                         text = stringResource(R.string.day_mode_title),
                         tint = MaterialTheme.colorScheme.primary,
                     )
+                    Spacer(Modifier.size(8.dp))
+                }
+                IconButton(onClick = onOpenTasks) {
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = stringResource(R.string.tasks_title),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (openTasksCount > 0) {
+                    Text(
+                        openTasksCount.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.size(4.dp))
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = stringResource(R.string.settings_title),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         },
@@ -177,10 +203,6 @@ fun RecordingListScreen(
                 enabled = dayActive || !active,
                 onToggle = onToggleDayMode,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            )
-            AnalysisKeyCard(
-                context = context,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
             )
             if (!active && sessions.isEmpty()) {
                 Column(
@@ -749,10 +771,11 @@ fun RecordingDetailScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    if (analysis != null && !analysis.isEmpty) {
+                    val notesNow = analysis
+                    if (notesNow != null && !notesNow.isEmpty) {
                         Spacer(Modifier.height(12.dp))
                         Panel {
-                            AnalysisSections(analysis, modifier = Modifier.padding(16.dp))
+                            AnalysisSections(notesNow, modifier = Modifier.padding(16.dp))
                         }
                     }
                 }

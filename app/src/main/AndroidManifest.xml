@@ -54,6 +54,10 @@
                 android:resource="@xml/recording_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".phone.TaskAlarmReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".phone.RecordingWidgetConfigActivity"
             android:exported="true"

@@ -11,6 +11,7 @@ import dev.mtib.localtranscribe.core.analysis.AnalysisStore
 import dev.mtib.localtranscribe.core.memory.MemoryStore
 import dev.mtib.localtranscribe.core.session.RecordingRepository
 import dev.mtib.localtranscribe.core.session.RecordingSession
+import dev.mtib.localtranscribe.core.tasks.TaskStore
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -47,6 +48,7 @@ object ExportWriter {
         val memory = MemoryStore(app)
 
         write(app, RELATIVE_DIR, "memory.md", "text/markdown", memory.render())
+        write(app, RELATIVE_DIR, "задачи.md", "text/markdown", TaskStore(app).render())
 
         val sessions = repository.list()
         val groups = sessions

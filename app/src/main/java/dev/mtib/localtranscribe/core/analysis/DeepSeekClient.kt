@@ -5,6 +5,9 @@ import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Turns one recording's transcript into structured notes with DeepSeek's chat completions API.
@@ -24,7 +27,14 @@ object DeepSeekClient {
     /** A failed request: [retryable] is false for auth/quota problems where retrying won't help. */
     class Failure(message: String, val retryable: Boolean) : Exception(message)
 
-    fun analyze(apiKey: String, model: String, transcript: String, known: List<String> = emptyList()): Analysis {
+    fun analyze(
+        apiKey: String,
+        model: String,
+        transcript: String,
+        known: List<String> = emptyList(),
+        openTasks: List<String> = emptyList(),
+        recordedAt: Long = System.currentTimeMillis(),
+    ): Analysis {
         val text = transcript.trim()
         if (text.isBlank()) return Analysis(model = model, analyzedAt = System.currentTimeMillis())
 
@@ -32,7 +42,7 @@ object DeepSeekClient {
             model = model,
             messages = listOf(
                 Message(role = "system", content = SYSTEM_PROMPT),
-                Message(role = "user", content = userPrompt(text.take(MAX_TRANSCRIPT_CHARS), known)),
+                Message(role = "user", content = userPrompt(text.take(MAX_TRANSCRIPT_CHARS), known, openTasks, recordedAt)),
             ),
             response_format = ResponseFormat(type = "json_object"),
         )
@@ -85,16 +95,29 @@ object DeepSeekClient {
             .trim()
     }
 
-    private fun userPrompt(transcript: String, known: List<String>): String {
+    private fun userPrompt(
+        transcript: String,
+        known: List<String>,
+        openTasks: List<String>,
+        recordedAt: Long,
+    ): String {
+        val clock = SimpleDateFormat("yyyy-MM-dd HH:mm (EEEE)", Locale.getDefault()).format(Date(recordedAt))
         val rules = """
             Разбери расшифровку разговора и верни один JSON-объект:
-            {"summary": "...", "important": ["..."], "events": ["..."], "tasks": [{"text": "...", "due": null}], "facts": [{"text": "...", "who": "имя или null"}], "topics": ["..."]}
+            {"summary": "...", "important": ["..."], "events": ["..."], "tasks": [{"text": "...", "due": "словами или null", "dueAt": "2026-12-02T10:00 или null"}], "completed": ["..."], "facts": [{"text": "...", "who": "имя или null"}], "topics": ["..."]}
+
+            Запись сделана: $clock.
 
             Правила:
             - summary — 1–3 предложения о сути разговора;
             - important — то, что стоит запомнить: факты, договорённости, цифры, имена;
             - events — события и встречи, если в тексте названы дата или время;
-            - tasks — поручения и обещания, due — срок словами или null;
+            - tasks — поручения и обещания; due — срок словами, как его назвали; dueAt — тот же срок
+              в формате ISO 8601 по местному времени (например 2026-12-02T10:00), если из текста и
+              времени записи понятно, когда это делать. Не додумывай: сомневаешься — null;
+            - completed — задачи из списка ниже, которые в этом разговоре закрыли: «сделал»,
+              «отправил», «готово», «уже не надо». Пиши текст так, чтобы его можно было сопоставить
+              со списком; если непонятно, что именно закрыли — оставь пустым;
             - facts — устойчивые сведения, которые пригодятся в будущем: кто есть кто, что человек
               любит или не любит, постоянные договорённости, номера, адреса. who — имя человека,
               о котором факт, или null. Не повторяй задачи и события в facts;
@@ -107,7 +130,13 @@ object DeepSeekClient {
             "\n\nЧто уже известно из прошлых разговоров (не повторяй это в facts):\n" +
                 known.joinToString("\n") { "- $it" }
         }
-        return rules + knownBlock + "\n\nРасшифровка:\n" + transcript
+        val tasksBlock = if (openTasks.isEmpty()) {
+            ""
+        } else {
+            "\n\nНезакрытые задачи из прошлых разговоров (если видно, что какая-то выполнена, " +
+                "перечисли её в completed):\n" + openTasks.joinToString("\n") { "- $it" }
+        }
+        return rules + knownBlock + tasksBlock + "\n\nРасшифровка:\n" + transcript
     }
 
     private const val SYSTEM_PROMPT =

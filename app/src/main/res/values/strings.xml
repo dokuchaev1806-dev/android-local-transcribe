@@ -70,6 +70,29 @@
     <string name="action_enter_key">Ввести ключ</string>
     <string name="action_remove_key">Удалить ключ</string>
     <string name="action_save">Сохранить</string>
+    <string name="action_back">Назад</string>
+    <string name="action_connect">Подключить</string>
+    <string name="action_disconnect">Отключить</string>
+
+    <string name="settings_title">Настройки</string>
+
+    <string name="tasks_title">Задачи</string>
+    <string name="tasks_channel_name">Напоминания о задачах</string>
+    <string name="tasks_empty">Задач пока нет. Они появятся сами, когда в разговоре прозвучит поручение или обещание.</string>
+    <string name="tasks_with_due">Со сроком</string>
+    <string name="tasks_without_due">Без срока</string>
+    <string name="tasks_done">Сделано</string>
+    <string name="task_reminder_title">Задача</string>
+
+    <string name="notion_title">Notion</string>
+    <string name="notion_missing">Не подключено: вставьте токен интеграции и страницу, куда писать.</string>
+    <string name="notion_ready">Подключено. Ждёт первой записи.</string>
+    <string name="notion_pushed">Отправлено: страниц %1$d, блоков %2$d</string>
+    <string name="notion_up_to_date">Всё уже отправлено</string>
+    <string name="notion_dialog_title">Подключить Notion</string>
+    <string name="notion_hint">Создайте интеграцию на notion.so/my-integrations, откройте нужную страницу → ⋯ → Connections → подключите интеграцию, затем вставьте токен и ссылку на страницу.</string>
+    <string name="notion_token_field">Токен интеграции</string>
+    <string name="notion_parent_field">Страница (ссылка или id)</string>
 
     <string name="delete_title">Удалить запись?</string>
     <string name="delete_text">Аудио и расшифровка будут удалены безвозвратно.</string>
