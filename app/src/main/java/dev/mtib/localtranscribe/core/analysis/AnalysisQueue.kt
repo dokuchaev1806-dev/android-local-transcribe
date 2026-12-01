@@ -56,11 +56,12 @@ object AnalysisQueue {
 
     private suspend fun run() {
         val ctx = appContext ?: return
-        val apiKey = ApiKeyStore.load(ctx)
-        if (apiKey.isNullOrBlank()) {
+        val storedKey = ApiKeyStore.load(ctx)
+        if (storedKey.isNullOrBlank() && ApiKeyStore.isDefaultServer(ctx)) {
             _state.value = State.NoKey
             return
         }
+        val apiKey = storedKey.orEmpty()
         val model = ApiKeyStore.model(ctx)
         val repository = RecordingRepository(ctx)
         val store = AnalysisStore(ctx)
@@ -92,6 +93,7 @@ object AnalysisQueue {
                     known = memory.recentForPrompt(),
                     openTasks = taskStore.openTexts(),
                     recordedAt = session.meta.createdAt,
+                    endpoint = ApiKeyStore.endpoint(ctx),
                 )
                 store.recordSuccess(session.id, analysis)
                 memory.add(analysis.facts, session.id)

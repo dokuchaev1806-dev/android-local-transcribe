@@ -66,7 +66,7 @@ fun AskScreen(
     var hits by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
     var searched by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val hasKey = remember { ApiKeyStore.load(context) != null }
+    val hasKey = remember { ApiKeyStore.load(context) != null || !ApiKeyStore.isDefaultServer(context) }
 
     fun submit() {
         val question = query.trim()
@@ -79,8 +79,8 @@ fun AskScreen(
             val index = SearchIndex(context)
             val found = withContext(Dispatchers.IO) { index.search(question, limit = 8) }
             hits = found
-            val key = ApiKeyStore.load(context)
-            if (found.isEmpty() || key.isNullOrBlank()) {
+            val key = ApiKeyStore.load(context).orEmpty()
+            if (found.isEmpty() || (key.isBlank() && ApiKeyStore.isDefaultServer(context))) {
                 busy = false
                 return@launch
             }
@@ -89,7 +89,7 @@ fun AskScreen(
                 "${formatTimestamp(hit.session.meta.createdAt)}: ${hit.session.transcript.trim()}"
             }
             runCatching {
-                withContext(Dispatchers.IO) { DeepSeekClient.ask(key, model, question, fragments) }
+                withContext(Dispatchers.IO) { DeepSeekClient.ask(key, model, question, fragments, ApiKeyStore.endpoint(context)) }
             }.onSuccess { answer = it }.onFailure { error = it.message ?: "Ошибка" }
             busy = false
         }

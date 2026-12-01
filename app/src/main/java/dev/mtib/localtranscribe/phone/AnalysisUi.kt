@@ -46,8 +46,11 @@ import dev.mtib.localtranscribe.phone.ui.Panel
 /** Settings card for the DeepSeek key, plus a one-line status of the analysis queue. */
 @Composable
 fun AnalysisKeyCard(context: Context, modifier: Modifier = Modifier) {
-    var hasKey by remember { mutableStateOf(ApiKeyStore.load(context) != null) }
+    var hasKey by remember {
+        mutableStateOf(ApiKeyStore.load(context) != null || !ApiKeyStore.isDefaultServer(context))
+    }
     var model by remember { mutableStateOf(ApiKeyStore.model(context)) }
+    var server by remember { mutableStateOf(ApiKeyStore.baseUrl(context)) }
     var dialogOpen by remember { mutableStateOf(false) }
     val queueState by AnalysisQueue.state.collectAsState()
 
@@ -94,12 +97,15 @@ fun AnalysisKeyCard(context: Context, modifier: Modifier = Modifier) {
         AnalysisKeyDialog(
             hasKey = hasKey,
             currentModel = model,
+            currentServer = server,
             onDismiss = { dialogOpen = false },
-            onSave = { key, newModel ->
+            onSave = { key, newModel, newServer ->
                 ApiKeyStore.save(context, key)
                 ApiKeyStore.setModel(context, newModel)
-                hasKey = key.isNotBlank()
+                ApiKeyStore.setBaseUrl(context, newServer)
                 model = ApiKeyStore.model(context)
+                server = ApiKeyStore.baseUrl(context)
+                hasKey = ApiKeyStore.load(context) != null || !ApiKeyStore.isDefaultServer(context)
                 dialogOpen = false
                 AnalysisQueue.start(context)
             },
@@ -111,11 +117,13 @@ fun AnalysisKeyCard(context: Context, modifier: Modifier = Modifier) {
 private fun AnalysisKeyDialog(
     hasKey: Boolean,
     currentModel: String,
+    currentServer: String,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, String) -> Unit,
 ) {
     var key by remember { mutableStateOf("") }
     var model by remember { mutableStateOf(currentModel) }
+    var server by remember { mutableStateOf(currentServer) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -143,17 +151,27 @@ private fun AnalysisKeyDialog(
                     label = { Text(stringResource(R.string.analysis_model_field)) },
                     singleLine = true,
                 )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = server,
+                    onValueChange = { server = it.trim() },
+                    label = { Text(stringResource(R.string.analysis_server_field)) },
+                    singleLine = true,
+                )
             }
         },
         confirmButton = {
-            TextButton(enabled = key.isNotBlank(), onClick = { onSave(key, model) }) {
+            TextButton(
+                enabled = key.isNotBlank() || server.trim().trimEnd('/') != ApiKeyStore.DEFAULT_BASE_URL,
+                onClick = { onSave(key, model, server) },
+            ) {
                 Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             Row {
                 if (hasKey) {
-                    TextButton(onClick = { onSave("", model) }) {
+                    TextButton(onClick = { onSave("", model, server) }) {
                         Text(stringResource(R.string.action_remove_key))
                     }
                 }

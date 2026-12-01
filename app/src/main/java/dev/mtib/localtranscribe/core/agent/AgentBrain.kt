@@ -40,8 +40,11 @@ object AgentBrain {
     }
 
     fun respond(context: Context, command: String, history: List<String>): AgentReply {
-        val apiKey = ApiKeyStore.load(context)
-            ?: throw DeepSeekClient.Failure("Нужен ключ DeepSeek — он вводится в настройках", retryable = false)
+        val storedKey = ApiKeyStore.load(context)
+        if (storedKey.isNullOrBlank() && ApiKeyStore.isDefaultServer(context)) {
+            throw DeepSeekClient.Failure("Нужен ключ DeepSeek — он вводится в настройках", retryable = false)
+        }
+        val apiKey = storedKey.orEmpty()
         val model = ApiKeyStore.model(context)
         val memory = MemoryStore(context).recentForPrompt(limit = 30)
         val tasks = TaskStore(context).openTexts(limit = 20)
@@ -68,9 +71,21 @@ object AgentBrain {
             }
             appendLine("Реплика пользователя: $command")
         }
-        val raw = DeepSeekClient.chat(apiKey, model, SYSTEM, user, asJson = true)
+        val raw = DeepSeekClient.chat(apiKey, model, SYSTEM, user, asJson = true, endpoint = ApiKeyStore.endpoint(context))
         return runCatching { json.decodeFromString(AgentReply.serializer(), stripFences(raw)) }
             .getOrElse { AgentReply(say = raw.take(600)) }
+    }
+
+    /** Morning briefing text: yesterday in one breath, then what's due today. */
+    fun briefing(context: Context, data: String): String {
+        val storedKey = ApiKeyStore.load(context)
+        if (storedKey.isNullOrBlank() && ApiKeyStore.isDefaultServer(context)) return data
+        val apiKey = storedKey.orEmpty()
+        val model = ApiKeyStore.model(context)
+        val prompt = "Данные за вчера и на сегодня:\n$data\n\n" +
+            "Составь утренний брифинг: 3–5 коротких фраз, как говорит личный ассистент. " +
+            "Сначала главное из вчерашнего, потом что важно не забыть сегодня. Без списков и markdown."
+        return runCatching { DeepSeekClient.chat(apiKey, model, BRIEFING_SYSTEM, prompt, endpoint = ApiKeyStore.endpoint(context)) }.getOrDefault(data)
     }
 
     private fun todayLine(context: Context): String {
@@ -99,6 +114,10 @@ object AgentBrain {
         if (!text.startsWith("```")) return text
         return text.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
     }
+
+    private const val BRIEFING_SYSTEM =
+        "Ты — Джарвис, личный ассистент. Говоришь коротко, по-русски, голосом: без списков, " +
+            "без markdown, без ссылок. Не выдумывай фактов, которых нет в данных."
 
     private const val SYSTEM =
         "Ты — Джарвис, личный ассистент внутри приложения, которое весь день слушает микрофон " +

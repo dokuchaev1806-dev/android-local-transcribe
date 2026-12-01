@@ -26,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dev.mtib.localtranscribe.core.AppVisibility
 import dev.mtib.localtranscribe.core.RecordingController
+import dev.mtib.localtranscribe.core.agent.Briefing
 import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 import dev.mtib.localtranscribe.phone.ui.LocalTranscribeTheme
 
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         AppVisibility.visible = true
         AnalysisQueue.start(this)
+        Briefing.maybeRun(this)
     }
 
     override fun onStop() {

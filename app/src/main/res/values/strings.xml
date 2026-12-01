@@ -60,6 +60,7 @@
     <string name="analysis_key_hint">Ключ лежит на телефоне зашифрованным. В DeepSeek уходит только текст расшифровки, аудио остаётся у вас.</string>
     <string name="analysis_key_field">Ключ API</string>
     <string name="analysis_model_field">Модель</string>
+    <string name="analysis_server_field">Сервер (для локального — http://mac.local:11434/v1)</string>
     <string name="analysis_summary">О чём говорили</string>
     <string name="analysis_important">Важное</string>
     <string name="analysis_events">События</string>

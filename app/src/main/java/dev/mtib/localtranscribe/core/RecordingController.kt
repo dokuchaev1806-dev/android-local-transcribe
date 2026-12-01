@@ -42,6 +42,9 @@ object RecordingController {
     private var startedAt: Long = 0L
     private var ticker: Job? = null
     private var dayBaseMs: Long = 0L
+    private val preroll = ArrayDeque<ShortArray>()
+    private var tailLeft = 0
+    private var wasSpeaking = false
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
@@ -126,6 +129,9 @@ object RecordingController {
         currentId = id
         startedAt = now
         wavWriter = WavWriter(repo.audioFile(id), TranscriptionEngine.SAMPLE_RATE)
+        preroll.clear()
+        tailLeft = 0
+        wasSpeaking = false
         // Pre-fill with a quiet history so bars scroll in from the right instead of growing in count.
         _waveform.value = quietWaveform()
         _level.value = 0f
@@ -167,7 +173,7 @@ object RecordingController {
     }
 
     private fun onAudio(samples: ShortArray, count: Int) {
-        wavWriter?.write(samples, count)
+        writeIfSpeech(samples, count)
 
         var peak = 0
         val floats = FloatArray(count)
@@ -181,6 +187,43 @@ object RecordingController {
         _waveform.value = (_waveform.value + lvl).takeLast(WAVEFORM_BARS)
 
         engine.submit(floats)
+    }
+
+    /**
+     * Keeps only speech in the WAV: Silero VAD in the engine says whether the moment is speech, and a
+     * short pre-roll buffer plus a tail keeps the first and last syllables. A day of listening ends up
+     * tens of times smaller than the raw stream, and the transcript is unaffected.
+     */
+    private fun writeIfSpeech(samples: ShortArray, count: Int) {
+        val speaking = engine.speechActive
+        val writer = wavWriter
+        if (writer != null) {
+            when {
+                speaking -> {
+                    if (!wasSpeaking) flushPreroll(writer)
+                    writer.write(samples, count)
+                    tailLeft = TAIL_SAMPLES
+                }
+                tailLeft > 0 -> {
+                    writer.write(samples, count)
+                    tailLeft -= count
+                }
+                else -> rememberPreroll(samples, count)
+            }
+        }
+        wasSpeaking = speaking
+    }
+
+    private fun rememberPreroll(samples: ShortArray, count: Int) {
+        preroll.addLast(samples.copyOf(count))
+        while (preroll.size > PREROLL_BLOCKS) preroll.removeFirst()
+    }
+
+    private fun flushPreroll(writer: WavWriter) {
+        while (preroll.isNotEmpty()) {
+            val block = preroll.removeFirst()
+            writer.write(block, block.size)
+        }
     }
 
     /** Stops capture, decodes the tail, persists the session, and returns its id (or null if none). */
@@ -236,6 +279,10 @@ object RecordingController {
 
     /** Day mode saves a chunk this often so a crash or a killed process loses at most one chunk. */
     private const val CHUNK_MS = 30L * 60 * 1000
+
+    /** Speech-only audio: half a second of pre-roll so the first syllable isn't clipped. */
+    private const val PREROLL_BLOCKS = 5
+    private const val TAIL_SAMPLES = 6_400
 
     private var origin: String = "phone"
 

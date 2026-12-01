@@ -59,6 +59,7 @@
     <string name="analysis_key_hint">The key is stored encrypted on the phone. Only the transcript text is sent to DeepSeek; audio stays here.</string>
     <string name="analysis_key_field">API key</string>
     <string name="analysis_model_field">Model</string>
+    <string name="analysis_server_field">Server (local: http://mac.local:11434/v1)</string>
     <string name="analysis_summary">What it was about</string>
     <string name="analysis_important">Important</string>
     <string name="analysis_events">Events</string>

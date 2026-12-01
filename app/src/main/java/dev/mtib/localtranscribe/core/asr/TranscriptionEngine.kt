@@ -36,6 +36,11 @@ class TranscriptionEngine {
     private val _pending = MutableStateFlow(false)
     val pending: StateFlow<Boolean> = _pending.asStateFlow()
 
+    /** True while the VAD hears speech; the recorder uses it to keep silence out of the WAV. */
+    @Volatile
+    var speechActive: Boolean = false
+        private set
+
     private var channel: Channel<FloatArray>? = null
     private var job: Job? = null
 
@@ -119,6 +124,7 @@ class TranscriptionEngine {
             carry = if (offset < combined.size) combined.copyOfRange(offset, combined.size) else FloatArray(0)
             drainSegments(v)
             _pending.value = v.isSpeechDetected()
+            speechActive = v.isSpeechDetected()
         }
 
         for (block in ch) {
@@ -135,6 +141,7 @@ class TranscriptionEngine {
         v.flush()
         drainSegments(v)
         _pending.value = false
+        speechActive = false
     }
 
     private fun drainSegments(v: Vad) {

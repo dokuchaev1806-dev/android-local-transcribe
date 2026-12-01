@@ -78,6 +78,14 @@ object AgentEngine {
         speaker?.speak(text)
     }
 
+    /** Puts a message from Jarvis into the conversation and says it aloud (used by the briefing). */
+    fun pushAssistant(context: Context, text: String) {
+        init(context)
+        val message = AgentMessage(role = "assistant", text = text, at = System.currentTimeMillis())
+        append(context.applicationContext, message)
+        speaker?.speak(text)
+    }
+
     private suspend fun watch() {
         var cursor = 0
         var pendingAt = -1
@@ -154,14 +162,14 @@ object AgentEngine {
             val searchFor = reply.search
             if (!searchFor.isNullOrBlank()) {
                 val found = withContext(Dispatchers.IO) { SearchIndex(context).search(searchFor, limit = 6) }
-                val apiKey = ApiKeyStore.load(context)
-                if (found.isNotEmpty() && apiKey != null) {
+                val apiKey = ApiKeyStore.load(context).orEmpty()
+                if (found.isNotEmpty() && (apiKey.isNotBlank() || !ApiKeyStore.isDefaultServer(context))) {
                     val fragments = found.map {
                         "${formatStamp(it.session.meta.createdAt)}: ${it.session.transcript.trim()}"
                     }
                     val spoken = runCatching {
                         withContext(Dispatchers.IO) {
-                            DeepSeekClient.ask(apiKey, ApiKeyStore.model(context), command, fragments)
+                            DeepSeekClient.ask(apiKey, ApiKeyStore.model(context), command, fragments, ApiKeyStore.endpoint(context))
                         }
                     }.getOrNull()
                     if (!spoken.isNullOrBlank()) answer = spoken

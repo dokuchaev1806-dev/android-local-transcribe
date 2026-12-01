@@ -16,11 +16,13 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object ApiKeyStore {
     const val DEFAULT_MODEL = "deepseek-chat"
+    const val DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
 
     private const val PREFS = "deepseek"
     private const val KEY_CT = "key_ct"
     private const val KEY_IV = "key_iv"
     private const val KEY_MODEL = "model"
+    private const val KEY_BASE = "base_url"
     private const val ALIAS = "deepseek_api_key"
 
     fun save(context: Context, apiKey: String) {
@@ -53,6 +55,21 @@ object ApiKeyStore {
     fun clear(context: Context) {
         prefs(context).edit().remove(KEY_CT).remove(KEY_IV).apply()
     }
+
+    /** Chat-completions endpoint; DeepSeek unless the user points the app at their own server. */
+    fun endpoint(context: Context): String = baseUrl(context).trimEnd('/') + "/chat/completions"
+
+    fun baseUrl(context: Context): String =
+        prefs(context).getString(KEY_BASE, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL
+
+    fun setBaseUrl(context: Context, url: String) {
+        val cleaned = url.trim().trimEnd('/')
+        prefs(context).edit()
+            .putString(KEY_BASE, cleaned.ifBlank { DEFAULT_BASE_URL })
+            .apply()
+    }
+
+    fun isDefaultServer(context: Context): Boolean = baseUrl(context) == DEFAULT_BASE_URL
 
     fun model(context: Context): String =
         prefs(context).getString(KEY_MODEL, DEFAULT_MODEL)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL

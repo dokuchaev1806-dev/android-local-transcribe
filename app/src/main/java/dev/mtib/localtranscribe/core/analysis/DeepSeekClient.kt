@@ -14,7 +14,7 @@ import java.util.Locale
  * This is the only place in the app that touches the network, and it only ever sends text.
  */
 object DeepSeekClient {
-    private const val ENDPOINT = "https://api.deepseek.com/v1/chat/completions"
+
     private const val MAX_TRANSCRIPT_CHARS = 48_000
 
     private val json = Json {
@@ -34,6 +34,7 @@ object DeepSeekClient {
         known: List<String> = emptyList(),
         openTasks: List<String> = emptyList(),
         recordedAt: Long = System.currentTimeMillis(),
+        endpoint: String,
     ): Analysis {
         val text = transcript.trim()
         if (text.isBlank()) return Analysis(model = model, analyzedAt = System.currentTimeMillis())
@@ -46,7 +47,7 @@ object DeepSeekClient {
             ),
             response_format = ResponseFormat(type = "json_object"),
         )
-        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request))
+        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request), endpoint)
         val parsed = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }
             .getOrElse { throw Failure("Не удалось прочитать ответ DeepSeek", retryable = true) }
         val content = parsed.choices.firstOrNull()?.message?.content
@@ -57,14 +58,21 @@ object DeepSeekClient {
     }
 
     /** Free-form chat completion: the assistant's text back, no parsing of our own. */
-    fun chat(apiKey: String, model: String, system: String, user: String, asJson: Boolean = false): String {
+    fun chat(
+        apiKey: String,
+        model: String,
+        system: String,
+        user: String,
+        asJson: Boolean = false,
+        endpoint: String,
+    ): String {
         val request = ChatRequest(
             model = model,
             messages = listOf(Message(role = "system", content = system), Message(role = "user", content = user)),
             temperature = if (asJson) 0.2 else 0.6,
             response_format = if (asJson) ResponseFormat(type = "json_object") else null,
         )
-        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request))
+        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request), endpoint)
         val parsed = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }
             .getOrElse { throw Failure("Не удалось прочитать ответ DeepSeek", retryable = true) }
         return parsed.choices.firstOrNull()?.message?.content?.trim()?.takeIf { it.isNotBlank() }
@@ -72,7 +80,7 @@ object DeepSeekClient {
     }
 
     /** Answers a question over the given transcript fragments, citing them as [1], [2], … */
-    fun ask(apiKey: String, model: String, question: String, fragments: List<String>): String {
+    fun ask(apiKey: String, model: String, question: String, fragments: List<String>, endpoint: String): String {
         val request = ChatRequest(
             model = model,
             messages = listOf(
@@ -80,7 +88,7 @@ object DeepSeekClient {
                 Message(role = "user", content = askPrompt(question, fragments)),
             ),
         )
-        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request))
+        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request), endpoint)
         val parsed = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }
             .getOrElse { throw Failure("Не удалось прочитать ответ DeepSeek", retryable = true) }
         return parsed.choices.firstOrNull()?.message?.content?.trim()
@@ -100,8 +108,8 @@ object DeepSeekClient {
         return builder.toString()
     }
 
-    private fun post(apiKey: String, body: String): String {
-        val connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
+    private fun post(apiKey: String, body: String, endpoint: String): String {
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20_000
             readTimeout = 120_000
