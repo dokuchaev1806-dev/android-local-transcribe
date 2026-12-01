@@ -28,7 +28,18 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - uses: android-actions/setup-android@v3
+      # android-actions/setup-android@v3 runs `sdkmanager tools`, and Google removed that package,
+      # so the action fails on every current runner. The image already ships the SDK; install what
+      # the build needs directly.
+      - name: Android SDK packages
+        run: |
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="$ANDROID_SDK/cmdline-tools/16.0/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="$(command -v sdkmanager)"
+          echo "using $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       # The ~640 MB model + AAR are not in git; cache them so only the first run downloads.
       - name: Cache model + AAR assets
