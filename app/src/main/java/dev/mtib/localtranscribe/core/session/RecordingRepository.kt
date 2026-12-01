@@ -74,6 +74,11 @@ class RecordingRepository(context: Context) {
         return removed
     }
 
+    /** Replaces a recording's transcript after a manual fix. */
+    fun updateTranscript(id: String, text: String) {
+        transcriptFile(id).writeText(text)
+    }
+
     fun delete(id: String) {
         sessionDir(id).deleteRecursively()
     }

@@ -23,6 +23,11 @@ class AnalysisStore(context: Context) {
         file.writeText(json.encodeToString(AnalysisRecord.serializer(), record))
     }
 
+    /** Drops the analysis so the next queue run re-reads the (edited) transcript. */
+    fun remove(id: String) {
+        file(id).delete()
+    }
+
     fun recordSuccess(id: String, analysis: Analysis) =
         put(id, AnalysisRecord(analysis = analysis, updatedAt = System.currentTimeMillis()))
 

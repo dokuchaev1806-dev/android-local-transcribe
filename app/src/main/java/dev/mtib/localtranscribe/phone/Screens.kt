@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.People
@@ -54,6 +55,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -784,6 +786,8 @@ fun RecordingDetailScreen(
 
     var menuOpen by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
     val s = session
 
     if (showDeleteConfirm) {
@@ -808,6 +812,16 @@ fun RecordingDetailScreen(
             TopAppBar(
                 title = { Text(s?.let { formatTimestamp(it.meta.createdAt) } ?: stringResource(R.string.state_recording)) },
                 actions = {
+                    IconButton(onClick = {
+                        if (editing) {
+                            editing = false
+                        } else {
+                            draft = s?.transcript.orEmpty()
+                            editing = true
+                        }
+                    }) {
+                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.action_edit))
+                    }
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.action_share))
                     }
@@ -897,13 +911,44 @@ fun RecordingDetailScreen(
                 }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Panel {
-                        Text(
-                            s.transcript.ifBlank { stringResource(R.string.no_speech) },
-                            modifier = Modifier.padding(16.dp),
-                            fontSize = 16.sp,
-                            lineHeight = 24.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        if (editing) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(
+                                    stringResource(R.string.edit_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = draft,
+                                    onValueChange = { draft = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 6,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        vm.repository.updateTranscript(s.id, draft)
+                                        AnalysisStore(context).remove(s.id)
+                                        analysis = null
+                                        session = vm.repository.get(s.id)
+                                        editing = false
+                                        AnalysisQueue.start(context)
+                                    }) { Text(stringResource(R.string.action_save)) }
+                                    TextButton(onClick = { editing = false }) {
+                                        Text(stringResource(R.string.action_cancel))
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                s.transcript.ifBlank { stringResource(R.string.no_speech) },
+                                modifier = Modifier.padding(16.dp),
+                                fontSize = 16.sp,
+                                lineHeight = 24.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                     val notesNow = analysis
                     if (notesNow != null && !notesNow.isEmpty) {

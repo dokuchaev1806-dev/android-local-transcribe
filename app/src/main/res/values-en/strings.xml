@@ -18,6 +18,8 @@
     <string name="action_stop">Stop</string>
     <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_edit">Edit</string>
+    <string name="edit_hint">Fix the text where Parakeet misheard. Saving re-runs the analysis.</string>
     <string name="action_share">Share</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>

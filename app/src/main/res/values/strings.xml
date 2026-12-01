@@ -19,6 +19,8 @@
     <string name="action_stop">Стоп</string>
     <string name="action_delete">Удалить</string>
     <string name="action_cancel">Отмена</string>
+    <string name="action_edit">Править</string>
+    <string name="edit_hint">Поправьте текст, если Parakeet ослышался. После сохранения разбор пересчитается.</string>
     <string name="action_share">Поделиться</string>
     <string name="action_play">Слушать</string>
     <string name="action_pause">Пауза</string>
