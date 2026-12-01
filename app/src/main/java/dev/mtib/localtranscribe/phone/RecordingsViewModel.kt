@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
     val repository = RecordingRepository(app)
     private val analyses = AnalysisStore(app)
-    private val tasks = TaskStore(app)
+    private val taskStore = TaskStore(app)
 
     private val _sessions = MutableStateFlow<List<RecordingSession>>(emptyList())
     val sessions = _sessions.asStateFlow()
@@ -47,8 +47,8 @@ class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTaskDone(key: String, done: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
-            tasks.setDone(key, done)
-            _tasks.value = tasks.all()
+            taskStore.setDone(key, done)
+            _tasks.value = taskStore.all()
             TaskReminders.reschedule(getApplication())
             if (done) NotionSync.markDone(getApplication(), key)
         }
@@ -64,8 +64,8 @@ class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
     fun notesFor(id: String): Analysis? = _notes.value[id]
 
     private fun syncTasks() {
-        tasks.sync()
-        _tasks.value = tasks.all()
+        taskStore.sync()
+        _tasks.value = taskStore.all()
         TaskReminders.reschedule(getApplication())
     }
 
