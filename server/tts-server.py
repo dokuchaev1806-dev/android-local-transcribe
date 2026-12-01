@@ -50,14 +50,15 @@ def build_tts(model_dir: str, data_dir: str, threads: int):
     return sherpa_onnx.OfflineTts(config)
 
 
-def wav_bytes(samples: np.ndarray, sample_rate: int) -> bytes:
+def wav_bytes(samples: np.ndarray, sample_rate) -> bytes:
+    rate = int(sample_rate or 0) or int(getattr(TTS, "sample_rate", 0) or 0) or 22050
     pcm = np.clip(samples, -1.0, 1.0)
     pcm = (pcm * 32767).astype(np.int16)
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
-        out.setframerate(sample_rate)
+        out.setframerate(rate)
         out.writeframes(pcm.tobytes())
     return buffer.getvalue()
 
@@ -89,7 +90,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(400, "empty text")
             return
         audio = TTS.generate(text, sid=0, speed=1.0)
-        data = wav_bytes(audio.samples, audio.sample_rate)
+        data = wav_bytes(audio.samples, getattr(audio, "sample_rate", 0))
         self.send_response(200)
         self.send_header("Content-Type", "audio/wav")
         self.send_header("Content-Length", str(len(data)))

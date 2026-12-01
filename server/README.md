@@ -9,7 +9,8 @@
 
 ```bash
 python3 -m venv ~/.jarvis-tts && source ~/.jarvis-tts/bin/activate
-pip install sherpa-onnx numpy
+# 2.x wheels drop the espeak-ng frontend and produce silence for Piper voices — pin 1.13.3
+pip install "sherpa-onnx==1.13.3" numpy
 
 mkdir -p ~/models && cd ~/models
 curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ru_RU-irina-medium.tar.bz2
@@ -23,6 +24,15 @@ python3 tts-server.py --model ~/models/vits-piper-ru_RU-irina-medium --data ~/mo
 В браузере `http://localhost:8080` отвечает `jarvis-tts ok`. В приложении: Настройки → «Голос
 Джарвиса» → `http://<ip-мака>:8080`. Если сервер недоступен, приложение молча возвращается к
 системному голосу — запись и ответы не ломаются.
+
+### Автозапуск (без sudo)
+
+Сервер уже поднят на маке как LaunchAgent `com.jarvis.tts` (`~/Library/LaunchAgents`), стартует
+при входе и перезапускается при падении. Логи: `~/jarvis-tts/server.log`. Проверка:
+
+```bash
+curl -s -X POST http://127.0.0.1:8080/tts -d '{"text":"проверка"}' -o /tmp/t.wav -w '%{http_code}\n'
+```
 
 ## Что ещё можно повесить на Mac
 
