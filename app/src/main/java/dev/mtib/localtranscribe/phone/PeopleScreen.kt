@@ -16,20 +16,24 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +47,7 @@ import dev.mtib.localtranscribe.phone.ui.MetaChip
 import dev.mtib.localtranscribe.phone.ui.Panel
 import dev.mtib.localtranscribe.phone.ui.formatTimestamp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,8 +127,38 @@ fun PersonScreen(
     onBack: () -> Unit,
 ) {
     var view by remember { mutableStateOf<PersonView?>(null) }
+    var confirmForget by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(name) {
         view = withContext(Dispatchers.IO) { PeopleIndex(context).view(name) }
+    }
+    if (confirmForget) {
+        AlertDialog(
+            onDismissRequest = { confirmForget = false },
+            title = { Text(stringResource(R.string.forget_title, name)) },
+            text = { Text(stringResource(R.string.forget_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmForget = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) { PeopleIndex(context).forget(name, deleteRecordings = true) }
+                        onBack()
+                    }
+                }) { Text(stringResource(R.string.forget_all), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        confirmForget = false
+                        scope.launch {
+                            withContext(Dispatchers.IO) { PeopleIndex(context).forget(name, deleteRecordings = false) }
+                            onBack()
+                        }
+                    }) { Text(stringResource(R.string.forget_memory)) }
+                    TextButton(onClick = { confirmForget = false }) { Text(stringResource(R.string.action_cancel)) }
+                }
+            },
+        )
     }
 
     Scaffold(
@@ -136,6 +171,15 @@ fun PersonScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { confirmForget = true }) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },

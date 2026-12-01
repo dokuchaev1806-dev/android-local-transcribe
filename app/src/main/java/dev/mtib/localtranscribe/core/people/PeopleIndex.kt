@@ -34,6 +34,19 @@ class PeopleIndex(context: Context) {
         .sortedByDescending { it.value }
         .map { it.key }
 
+    /** Forgets a person: their facts, their tasks and, optionally, the recordings mentioning them. */
+    fun forget(name: String, deleteRecordings: Boolean): Int {
+        var removed = memory.forget(name)
+        removed += tasks.forget(name)
+        if (deleteRecordings) {
+            for (session in view(name).recordings) {
+                repository.delete(session.id)
+                removed++
+            }
+        }
+        return removed
+    }
+
     fun view(name: String): PersonView {
         val needle = name.lowercase()
         val sessions = repository.list()

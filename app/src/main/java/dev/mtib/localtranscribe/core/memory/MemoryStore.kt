@@ -67,6 +67,18 @@ class MemoryStore(context: Context) {
         return added
     }
 
+    /** Removes every fact about one person; returns how many lines were dropped. */
+    @Synchronized
+    fun forget(who: String): Int {
+        val name = who.trim()
+        if (name.isBlank()) return 0
+        val entries = read()
+        val kept = entries.filterNot { it.who?.equals(name, true) == true }
+        val removed = entries.size - kept.size
+        if (removed > 0) write(kept)
+        return removed
+    }
+
     /** Recent facts to show the model, so it doesn't re-learn what is already known. */
     fun recentForPrompt(limit: Int = 40): List<String> =
         entries().sortedByDescending { it.lastSeen }.take(limit).map { it.text }

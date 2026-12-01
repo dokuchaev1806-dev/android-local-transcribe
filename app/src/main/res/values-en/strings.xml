@@ -107,6 +107,10 @@
     <string name="people_title">People</string>
     <string name="people_empty">Nobody yet. Names appear once conversations mention people and the model puts them into memory.</string>
     <string name="people_open">facts and recordings</string>
+    <string name="forget_title">Forget %1$s?</string>
+    <string name="forget_text">Removes facts from memory and tasks mentioning the name. You can also delete the recordings where they appear.</string>
+    <string name="forget_all">Delete everything</string>
+    <string name="forget_memory">Memory only</string>
     <string name="person_facts">What is known</string>
     <string name="person_tasks">Tasks</string>
     <string name="person_recordings">Where mentioned</string>

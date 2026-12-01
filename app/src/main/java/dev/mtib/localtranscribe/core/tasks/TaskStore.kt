@@ -96,6 +96,18 @@ class TaskStore(context: Context) {
         return added
     }
 
+    /** Drops tasks that mention [needle]; returns how many were removed. */
+    @Synchronized
+    fun forget(needle: String): Int {
+        val text = needle.trim().lowercase()
+        if (text.isBlank()) return 0
+        val items = read()
+        val kept = items.filterNot { it.text.lowercase().contains(text) }
+        val removed = items.size - kept.size
+        if (removed > 0) write(kept)
+        return removed
+    }
+
     @Synchronized
     fun setDone(key: String, done: Boolean) {
         write(read().map { if (it.key == key) it.copy(done = done) else it })

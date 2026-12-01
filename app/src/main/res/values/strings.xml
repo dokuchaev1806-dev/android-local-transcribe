@@ -108,6 +108,10 @@
     <string name="people_title">Люди</string>
     <string name="people_empty">Пока никого. Имена появятся, когда в разговорах начнут упоминать людей и модель вынесет их в память.</string>
     <string name="people_open">факты и записи</string>
+    <string name="forget_title">Забыть %1$s?</string>
+    <string name="forget_text">Удалю факты из памяти и задачи, где упоминается это имя. Можно удалить и записи, в которых он встречается.</string>
+    <string name="forget_all">Удалить всё</string>
+    <string name="forget_memory">Только память</string>
     <string name="person_facts">Что известно</string>
     <string name="person_tasks">Задачи</string>
     <string name="person_recordings">Где упоминался</string>
