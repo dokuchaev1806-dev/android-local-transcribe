@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English originals (the upstream strings); used when the phone language is English. -->
+<resources>
+    <string name="app_name">Local Transcribe</string>
+    <string name="recording_channel_name">Recording</string>
+
+    <string name="shortcut_new_short">Record</string>
+    <string name="shortcut_new_long">New recording</string>
+
+    <string name="widget_idle_label">Tap to record</string>
+    <string name="widget_description">Start or stop a recording</string>
+    <string name="widget_style_title">Widget style</string>
+    <string name="widget_style_card">Card</string>
+    <string name="widget_style_icon">Icon only</string>
+    <string name="widget_style_icon_color">Icon only — pick a color</string>
+
+    <string name="action_new_recording">New recording</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_share">Share</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+
+    <string name="share_text">Share text</string>
+    <string name="share_audio">Share audio</string>
+    <string name="share_audio_text">Share audio + text</string>
+
+    <string name="state_starting">Starting…</string>
+    <string name="state_loading_model">Loading model…</string>
+    <string name="state_finalizing">Finalizing…</string>
+    <string name="state_recording">Recording</string>
+    <string name="state_listening">Listening…</string>
+
+    <string name="empty_state">No recordings yet.\nTap “New recording” to start.</string>
+    <string name="no_speech">(no speech detected)</string>
+    <string name="tap_to_open">Tap to open</string>
+
+    <string name="delete_title">Delete recording?</string>
+    <string name="delete_text">This permanently deletes the audio and transcript. Can\'t be undone.</string>
+</resources>

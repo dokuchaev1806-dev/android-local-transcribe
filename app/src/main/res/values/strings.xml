@@ -1,13 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Russian is this fork's default locale, so the UI stays Russian whatever the phone language is.
+     English originals live in values-en/. -->
 <resources>
-    <string name="app_name">Local Transcribe</string>
-    <string name="recording_channel_name">Recording</string>
-    <string name="shortcut_new_short">Record</string>
-    <string name="shortcut_new_long">New recording</string>
-    <string name="widget_idle_label">Tap to record</string>
-    <string name="widget_description">Start or stop a recording</string>
-    <string name="widget_style_title">Widget style</string>
-    <string name="widget_style_card">Card</string>
-    <string name="widget_style_icon">Icon only</string>
-    <string name="widget_style_icon_color">Icon only — pick a color</string>
+    <string name="app_name">Запись</string>
+    <string name="recording_channel_name">Запись</string>
+
+    <string name="shortcut_new_short">Запись</string>
+    <string name="shortcut_new_long">Новая запись</string>
+
+    <string name="widget_idle_label">Записать</string>
+    <string name="widget_description">Начать или остановить запись</string>
+    <string name="widget_style_title">Оформление виджета</string>
+    <string name="widget_style_card">Карточка</string>
+    <string name="widget_style_icon">Только значок</string>
+    <string name="widget_style_icon_color">Только значок — выберите цвет</string>
+
+    <string name="action_new_recording">Новая запись</string>
+    <string name="action_stop">Стоп</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_share">Поделиться</string>
+    <string name="action_play">Слушать</string>
+    <string name="action_pause">Пауза</string>
+
+    <string name="share_text">Поделиться текстом</string>
+    <string name="share_audio">Поделиться аудио</string>
+    <string name="share_audio_text">Аудио + текст</string>
+
+    <string name="state_starting">Запускаю…</string>
+    <string name="state_loading_model">Загружаю модель…</string>
+    <string name="state_finalizing">Сохраняю…</string>
+    <string name="state_recording">Идёт запись</string>
+    <string name="state_listening">Слушаю…</string>
+
+    <string name="empty_state">Пока ни одной записи.\nНажмите «Новая запись», чтобы начать.</string>
+    <string name="no_speech">(речь не распознана)</string>
+    <string name="tap_to_open">Открыть</string>
+
+    <string name="delete_title">Удалить запись?</string>
+    <string name="delete_text">Аудио и расшифровка будут удалены безвозвратно.</string>
 </resources>

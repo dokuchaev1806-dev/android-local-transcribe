@@ -1,12 +1,21 @@
 package dev.mtib.localtranscribe.phone.ui
 
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val dateFormat = SimpleDateFormat("MMM d, yyyy · HH:mm", Locale.getDefault())
-
-fun formatTimestamp(epochMs: Long): String = dateFormat.format(Date(epochMs))
+/**
+ * Recording header timestamp in the phone's language: "1 дек · 17:20", with the year added when
+ * the recording is not from the current year.
+ */
+fun formatTimestamp(epochMs: Long): String {
+    val date = Date(epochMs)
+    val when_ = Calendar.getInstance().apply { time = date }
+    val thisYear = Calendar.getInstance().get(Calendar.YEAR)
+    val pattern = if (when_.get(Calendar.YEAR) == thisYear) "d MMM · HH:mm" else "d MMM yyyy · HH:mm"
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(date)
+}
 
 fun formatDuration(ms: Long): String {
     val totalSeconds = ms / 1000

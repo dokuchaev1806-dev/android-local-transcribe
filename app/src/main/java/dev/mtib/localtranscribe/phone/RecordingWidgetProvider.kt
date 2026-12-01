@@ -98,9 +98,9 @@ class RecordingWidgetProvider : AppWidgetProvider() {
         }
 
         private fun label(context: Context, recording: Boolean): String = when {
-            recording -> "Recording"
-            RecordingController.isPreparing.value -> "Loading model…"
-            RecordingController.isFinalizing.value -> "Finalizing…"
+            recording -> context.getString(R.string.state_recording)
+            RecordingController.isPreparing.value -> context.getString(R.string.state_loading_model)
+            RecordingController.isFinalizing.value -> context.getString(R.string.state_finalizing)
             else -> context.getString(R.string.widget_idle_label)
         }
 
@@ -109,7 +109,7 @@ class RecordingWidgetProvider : AppWidgetProvider() {
             val pending = RecordingController.pending.value
             return when {
                 committed.isNotEmpty() -> committed.takeLast(60) + if (pending) " …" else ""
-                pending -> "Listening…"
+                pending -> context.getString(R.string.state_listening)
                 else -> "…"
             }
         }

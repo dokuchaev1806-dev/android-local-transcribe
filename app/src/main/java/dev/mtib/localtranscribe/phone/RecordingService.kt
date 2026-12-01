@@ -43,7 +43,7 @@ class RecordingService : Service() {
     }
 
     private fun startRecording() {
-        startForegroundCompat(buildNotification("Starting…"))
+        startForegroundCompat(buildNotification(getString(R.string.state_starting)))
         acquireWakeLock()
         scope.launch {
             RecordingController.start(this@RecordingService, PhoneAudioSource(applicationContext), "phone")
@@ -59,13 +59,13 @@ class RecordingService : Service() {
     }
 
     private fun statusText(): String {
-        if (RecordingController.isPreparing.value) return "Loading model…"
+        if (RecordingController.isPreparing.value) return getString(R.string.state_loading_model)
         val elapsed = formatDuration(RecordingController.elapsedMs.value)
         val committed = RecordingController.committed.value.trim()
         val pending = RecordingController.pending.value
         val snippet = when {
             committed.isNotEmpty() -> committed.takeLast(80) + if (pending) " …" else ""
-            pending -> "Listening…"
+            pending -> getString(R.string.state_listening)
             else -> "…"
         }
         return "$elapsed  •  $snippet"
@@ -94,14 +94,14 @@ class RecordingService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, LocalTranscribeApp.RECORDING_CHANNEL_ID)
-            .setContentTitle("Recording")
+            .setContentTitle(getString(R.string.state_recording))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentIntent)
-            .addAction(0, "Stop", stopIntent)
+            .addAction(0, getString(R.string.action_stop), stopIntent)
             .build()
     }
 

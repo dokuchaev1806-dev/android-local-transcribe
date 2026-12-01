@@ -59,9 +59,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.mtib.localtranscribe.R
 import dev.mtib.localtranscribe.core.RecordingController
 import dev.mtib.localtranscribe.core.export.ShareHelper
 import dev.mtib.localtranscribe.core.session.RecordingSession
@@ -99,7 +101,7 @@ fun RecordingListScreen(
                 ExtendedFloatingActionButton(
                     onClick = onNew,
                     icon = { Icon(Icons.Filled.Mic, contentDescription = null) },
-                    text = { Text("New recording") },
+                    text = { Text(stringResource(R.string.action_new_recording)) },
                 )
             }
         },
@@ -107,7 +109,7 @@ fun RecordingListScreen(
         if (!active && sessions.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(
-                    "No recordings yet.\nTap “New recording” to start.",
+                    stringResource(R.string.empty_state),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -140,14 +142,14 @@ private fun OngoingCard(
     onClick: () -> Unit,
 ) {
     val label = when {
-        preparing -> "Loading model…"
-        finalizing -> "Finalizing…"
-        else -> "Recording"
+        preparing -> stringResource(R.string.state_loading_model)
+        finalizing -> stringResource(R.string.state_finalizing)
+        else -> stringResource(R.string.state_recording)
     }
     val base = committed.trim()
     val tail = when {
         base.isNotEmpty() -> base.takeLast(120) + if (pending) " …" else ""
-        pending -> "Listening…"
+        pending -> stringResource(R.string.state_listening)
         else -> ""
     }
     Card(
@@ -192,7 +194,7 @@ private fun OngoingCard(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Tap to open",
+                stringResource(R.string.tap_to_open),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -218,7 +220,7 @@ private fun RecordingCard(session: RecordingSession, onClick: () -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                session.transcript.ifBlank { "(no speech detected)" },
+                session.transcript.ifBlank { stringResource(R.string.no_speech) },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -273,8 +275,8 @@ fun ActiveRecordingScreen(onStopped: () -> Unit) {
     ) {
         Text(
             when {
-                isPreparing -> "Loading model…"
-                isFinalizing -> "Finalizing…"
+                isPreparing -> stringResource(R.string.state_loading_model)
+                isFinalizing -> stringResource(R.string.state_finalizing)
                 else -> formatDuration(elapsed)
             },
             fontSize = 44.sp,
@@ -300,7 +302,7 @@ fun ActiveRecordingScreen(onStopped: () -> Unit) {
         ) {
             Icon(Icons.Filled.Stop, contentDescription = null)
             Spacer(Modifier.size(8.dp))
-            Text("Stop")
+            Text(stringResource(R.string.action_stop))
         }
     }
 }
@@ -363,16 +365,16 @@ fun RecordingDetailScreen(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete recording?") },
-            text = { Text("This permanently deletes the audio and transcript. This can't be undone.") },
+            title = { Text(stringResource(R.string.delete_title)) },
+            text = { Text(stringResource(R.string.delete_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
                     s?.let { vm.delete(it.id); onBack() }
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -380,27 +382,27 @@ fun RecordingDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(s?.let { formatTimestamp(it.meta.createdAt) } ?: "Recording") },
+                title = { Text(s?.let { formatTimestamp(it.meta.createdAt) } ?: stringResource(R.string.state_recording)) },
                 actions = {
                     IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.Share, contentDescription = "Share")
+                        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.action_share))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Share text") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.share_text)) }, onClick = {
                             menuOpen = false
                             s?.let { context.startActivity(ShareHelper.shareIntent(context, vm.repository, it, ShareHelper.Mode.TEXT)) }
                         })
-                        DropdownMenuItem(text = { Text("Share audio") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.share_audio)) }, onClick = {
                             menuOpen = false
                             s?.let { context.startActivity(ShareHelper.shareIntent(context, vm.repository, it, ShareHelper.Mode.AUDIO)) }
                         })
-                        DropdownMenuItem(text = { Text("Share audio + text") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.share_audio_text)) }, onClick = {
                             menuOpen = false
                             s?.let { context.startActivity(ShareHelper.shareIntent(context, vm.repository, it, ShareHelper.Mode.BOTH)) }
                         })
                     }
                     IconButton(onClick = { showDeleteConfirm = true }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete))
                     }
                 },
             )
@@ -422,7 +424,9 @@ fun RecordingDetailScreen(
                     }) {
                         Icon(
                             if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (playing) "Pause" else "Play",
+                            contentDescription = stringResource(
+                                if (playing) R.string.action_pause else R.string.action_play,
+                            ),
                         )
                     }
                     Slider(
@@ -443,7 +447,7 @@ fun RecordingDetailScreen(
                 Spacer(Modifier.height(16.dp))
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Text(
-                        s.transcript.ifBlank { "(no speech detected)" },
+                        s.transcript.ifBlank { stringResource(R.string.no_speech) },
                         fontSize = 17.sp,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
