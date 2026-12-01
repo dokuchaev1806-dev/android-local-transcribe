@@ -120,7 +120,17 @@ object AgentEngine {
                 }
             }
 
-            var answer = reply.say.ifBlank { "Слушаю." }
+            val backlog = BacklogStore(context)
+            val added = reply.improvement?.trim()?.takeIf { it.length >= 4 }?.let { backlog.add(it) }
+            val completedId = reply.complete
+            val completed = completedId != null && backlog.markDone(completedId)
+
+            var answer = when {
+                added != null -> "Записал доработку номер ${added.id}: ${added.text}. Скажешь «изучить» — возьмусь."
+                completedId != null && completed -> "Отметил доработку номер $completedId как сделанную."
+                completedId != null -> "Не нашёл доработку с номером $completedId."
+                else -> reply.say.ifBlank { "Слушаю." }
+            }
             val searchFor = reply.search
             if (!searchFor.isNullOrBlank()) {
                 val found = withContext(Dispatchers.IO) { SearchIndex(context).search(searchFor, limit = 6) }

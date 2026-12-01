@@ -1,11 +1,8 @@
 package dev.mtib.localtranscribe.core.export
 
-import android.content.ContentUris
-import android.content.ContentValues
 import android.content.Context
-import android.net.Uri
 import android.os.Build
-import android.provider.MediaStore
+import dev.mtib.localtranscribe.core.agent.BacklogStore
 import dev.mtib.localtranscribe.core.analysis.Analysis
 import dev.mtib.localtranscribe.core.analysis.AnalysisStore
 import dev.mtib.localtranscribe.core.memory.MemoryStore
@@ -47,8 +44,9 @@ object ExportWriter {
         val analyses = AnalysisStore(app)
         val memory = MemoryStore(app)
 
-        write(app, RELATIVE_DIR, "memory.md", "text/markdown", memory.render())
-        write(app, RELATIVE_DIR, "задачи.md", "text/markdown", TaskStore(app).render())
+        DownloadPublisher.write(app, "memory.md", "text/markdown", memory.render())
+        DownloadPublisher.write(app, "задачи.md", "text/markdown", TaskStore(app).render())
+        DownloadPublisher.write(app, "доработки.md", "text/markdown", BacklogStore(app).render())
 
         val sessions = repository.list()
         val groups = sessions
@@ -58,12 +56,12 @@ object ExportWriter {
             .take(MAX_DAYS)
 
         for ((day, daySessions) in groups) {
-            write(app, RELATIVE_DIR, "${dateKey(day)}.md", "text/markdown", renderDay(day, daySessions, analyses))
+            DownloadPublisher.write(app, "${dateKey(day)}.md", "text/markdown", renderDay(day, daySessions, analyses))
         }
         for (session in sessions) {
             appendTranscript(app, repository, session)
         }
-        write(app, RELATIVE_DIR, "index.json", "application/json", renderIndex(groups, analyses))
+        DownloadPublisher.write(app, "index.json", "application/json", renderIndex(groups, analyses))
     }
 
     private fun renderDay(day: Long, sessions: List<RecordingSession>, analyses: AnalysisStore): String {
@@ -120,7 +118,7 @@ object ExportWriter {
         text.appendLine(session.transcript.trim())
         text.appendLine()
         text.appendLine()
-        append(context, TRANSCRIPT_DIR, "${dateKey(session.meta.createdAt)}.txt", "text/plain", text.toString())
+        DownloadPublisher.appendLine(context, "${dateKey(session.meta.createdAt)}.txt", text.toString(), mime = "text/plain", folder = TRANSCRIPT_DIR)
         marker.writeText(System.currentTimeMillis().toString())
     }
 
@@ -154,34 +152,6 @@ object ExportWriter {
             days = days,
         )
         return json.encodeToString(Index.serializer(), index)
-    }
-
-    private fun write(context: Context, relativeDir: String, name: String, mime: String, content: String) {
-        val uri = findOrCreate(context, relativeDir, name, mime) ?: return
-        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray()) }
-    }
-
-    private fun append(context: Context, relativeDir: String, name: String, mime: String, content: String) {
-        val uri = findOrCreate(context, relativeDir, name, mime) ?: return
-        context.contentResolver.openOutputStream(uri, "wa")?.use { it.write(content.toByteArray()) }
-    }
-
-    private fun findOrCreate(context: Context, relativeDir: String, name: String, mime: String): Uri? {
-        val resolver = context.contentResolver
-        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
-        val projection = arrayOf(MediaStore.MediaColumns._ID)
-        val existing = resolver.query(collection, projection, selection, arrayOf(name, relativeDir), null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
-            }
-        if (existing != null) return existing
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
-        }
-        return resolver.insert(collection, values)
     }
 
     private fun startOfDay(epochMs: Long): Long = Calendar.getInstance().apply {
