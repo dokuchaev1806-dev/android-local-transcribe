@@ -101,6 +101,30 @@ class TaskStore(context: Context) {
         write(read().map { if (it.key == key) it.copy(done = done) else it })
     }
 
+    /** Adds a task dictated to the agent; returns false when the same task is already known. */
+    @Synchronized
+    fun add(text: String, due: String?, dueAt: Long?, sourceId: String = "agent"): Boolean {
+        val cleaned = text.trim()
+        if (cleaned.length < MIN_TEXT) return false
+        val key = key(cleaned)
+        val current = read()
+        if (current.any { it.key == key }) return false
+        current.toMutableList().let { items ->
+            items.add(
+                TaskEntry(
+                    key = key,
+                    text = cleaned,
+                    due = due,
+                    dueAt = dueAt,
+                    sourceId = sourceId,
+                    createdAt = System.currentTimeMillis(),
+                ),
+            )
+            write(items)
+        }
+        return true
+    }
+
     /** Markdown for Download/Запись/задачи.md. */
     fun render(now: Long = System.currentTimeMillis()): String {
         val tasks = all()

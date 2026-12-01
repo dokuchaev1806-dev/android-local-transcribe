@@ -109,6 +109,17 @@
     <string name="summary_tasks">Задачи: %1$d</string>
     <string name="summary_important">Важное: %1$s</string>
 
+    <string name="agent_title">Джарвис</string>
+    <string name="agent_listening">Джарвис слушает</string>
+    <string name="agent_off">Джарвис не слушает</string>
+    <string name="agent_hint">Скажите «Джарвис, что я обещал Ане» — ответ придёт голосом. Можно и написать.</string>
+    <string name="agent_start">Слушать</string>
+    <string name="agent_stop">Стоп</string>
+    <string name="agent_input">Написать Джарвису</string>
+    <string name="agent_send">Отправить</string>
+    <string name="agent_thinking">Думаю…</string>
+    <string name="agent_you">Вы</string>
+
     <string name="delete_title">Удалить запись?</string>
     <string name="delete_text">Аудио и расшифровка будут удалены безвозвратно.</string>
 </resources>

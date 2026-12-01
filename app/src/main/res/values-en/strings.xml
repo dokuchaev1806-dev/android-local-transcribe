@@ -108,6 +108,17 @@
     <string name="summary_tasks">Tasks: %1$d</string>
     <string name="summary_important">Important: %1$s</string>
 
+    <string name="agent_title">Jarvis</string>
+    <string name="agent_listening">Jarvis is listening</string>
+    <string name="agent_off">Jarvis is not listening</string>
+    <string name="agent_hint">Say “Jarvis, what did I promise Anna?” and the answer is spoken. You can type too.</string>
+    <string name="agent_start">Listen</string>
+    <string name="agent_stop">Stop</string>
+    <string name="agent_input">Write to Jarvis</string>
+    <string name="agent_send">Send</string>
+    <string name="agent_thinking">Thinking…</string>
+    <string name="agent_you">You</string>
+
     <string name="delete_title">Delete recording?</string>
     <string name="delete_text">This permanently deletes the audio and transcript. Can\'t be undone.</string>
 </resources>

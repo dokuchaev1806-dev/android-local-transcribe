@@ -166,10 +166,14 @@ private fun AppNav(
                 onOpenTasks = { nav.navigate("tasks") },
                 onOpenSettings = { nav.navigate("settings") },
                 onOpenAsk = { nav.navigate("ask") },
+                onOpenAgent = { nav.navigate("agent") },
             )
         }
         composable("tasks") {
             TasksScreen(vm = vm, onBack = { nav.popBackStack() })
+        }
+        composable("agent") {
+            AgentScreen(context = context, onBack = { nav.popBackStack() })
         }
         composable("ask") {
             AskScreen(

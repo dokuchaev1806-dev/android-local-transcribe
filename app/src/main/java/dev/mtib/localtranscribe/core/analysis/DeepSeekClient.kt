@@ -56,6 +56,21 @@ object DeepSeekClient {
         return analysis.copy(model = model, analyzedAt = System.currentTimeMillis())
     }
 
+    /** Free-form chat completion: the assistant's text back, no parsing of our own. */
+    fun chat(apiKey: String, model: String, system: String, user: String, asJson: Boolean = false): String {
+        val request = ChatRequest(
+            model = model,
+            messages = listOf(Message(role = "system", content = system), Message(role = "user", content = user)),
+            temperature = if (asJson) 0.2 else 0.6,
+            response_format = if (asJson) ResponseFormat(type = "json_object") else null,
+        )
+        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request))
+        val parsed = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }
+            .getOrElse { throw Failure("Не удалось прочитать ответ DeepSeek", retryable = true) }
+        return parsed.choices.firstOrNull()?.message?.content?.trim()?.takeIf { it.isNotBlank() }
+            ?: throw Failure("DeepSeek вернул пустой ответ", retryable = true)
+    }
+
     /** Answers a question over the given transcript fragments, citing them as [1], [2], … */
     fun ask(apiKey: String, model: String, question: String, fragments: List<String>): String {
         val request = ChatRequest(

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VolumeOff
@@ -114,6 +115,7 @@ fun RecordingListScreen(
     onOpenTasks: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAsk: () -> Unit,
+    onOpenAgent: () -> Unit,
 ) {
     // Refresh on entry and again the instant a new session is saved (so it appears immediately).
     val lastCompleted by RecordingController.lastCompletedId.collectAsState()
@@ -169,6 +171,13 @@ fun RecordingListScreen(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(Modifier.size(8.dp))
+                }
+                IconButton(onClick = onOpenAgent) {
+                    Icon(
+                        Icons.Filled.SupportAgent,
+                        contentDescription = stringResource(R.string.agent_title),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 IconButton(onClick = onOpenAsk) {
                     Icon(
