@@ -25,7 +25,7 @@ import java.util.Locale
  *
  *  - `memory.md`         durable facts, grouped by person
  *  - `2026-12-01.md`     one day: chunks with summary, important, events, tasks, topics, people
- *  - `расшифровки/*.txt` raw transcripts, appended once per recording (never rewritten)
+ *  - `расшифровки/ГГГГ-ММ-ДД.txt` raw transcripts, appended once per recording (never rewritten)
  *  - `index.json`        machine-readable index of days and chunks
  */
 object ExportWriter {
