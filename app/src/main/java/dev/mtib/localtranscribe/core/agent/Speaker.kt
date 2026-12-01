@@ -1,14 +1,28 @@
 package dev.mtib.localtranscribe.core.agent
 
 import android.content.Context
+import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
-/** Reads answers aloud with the system Russian voice; [speaking] is used to ignore our own echo. */
-class Speaker(context: Context) {
+/**
+ * Jarvis's voice. With a synthesis server configured (a small VITS/Piper model on the Mac) the phone
+ * only plays back WAV it receives; otherwise the system Russian voice is used. [speaking] lets the
+ * agent ignore its own words when they come back through the microphone.
+ */
+class Speaker(private val context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var tts: TextToSpeech? = null
-    private var ready = false
+    private var ttsReady = false
+    private var player: MediaPlayer? = null
 
     @Volatile
     var speaking: Boolean = false
@@ -16,8 +30,8 @@ class Speaker(context: Context) {
 
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
-            ready = status == TextToSpeech.SUCCESS
-            if (!ready) return@TextToSpeech
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (!ttsReady) return@TextToSpeech
             val russian = Locale("ru", "RU")
             if ((tts?.isLanguageAvailable(russian) ?: -1) >= TextToSpeech.LANG_AVAILABLE) {
                 tts?.language = russian
@@ -46,15 +60,101 @@ class Speaker(context: Context) {
     }
 
     fun speak(text: String) {
-        if (!ready || text.isBlank()) return
-        tts?.speak(text.take(MAX_CHARS), TextToSpeech.QUEUE_FLUSH, null, "agent")
+        val clean = text.trim().take(MAX_CHARS)
+        if (clean.isBlank()) return
+        val server = TtsSettings.url(context)
+        if (server.isBlank()) speakLocal(clean) else speakRemote(clean, server)
+    }
+
+    private fun speakLocal(text: String) {
+        if (!ttsReady) return
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "agent")
+    }
+
+    private fun speakRemote(text: String, server: String) {
+        speaking = true
+        scope.launch {
+            val file = runCatching { fetchWav(server, text) }.getOrNull()
+            if (file == null) {
+                speaking = false
+                speakLocal(text)
+                return@launch
+            }
+            play(file)
+        }
+    }
+
+    private fun fetchWav(server: String, text: String): File? {
+        val url = if (server.endsWith("/tts")) server else server.trimEnd('/') + "/tts"
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 5_000
+            readTimeout = 30_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+        }
+        return try {
+            val body = "{\"text\":${quote(text)}}"
+            connection.outputStream.use { it.write(body.toByteArray()) }
+            if (connection.responseCode !in 200..299) return null
+            val file = File(context.cacheDir, "tts-${System.currentTimeMillis()}.wav")
+            connection.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+            file
+        } catch (e: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun play(file: File) {
+        speaking = true
+        player?.release()
+        val mp = MediaPlayer()
+        player = mp
+        runCatching {
+            mp.setDataSource(file.absolutePath)
+            mp.setOnCompletionListener {
+                speaking = false
+                it.release()
+                file.delete()
+            }
+            mp.setOnErrorListener { p, _, _ ->
+                speaking = false
+                p.release()
+                file.delete()
+                true
+            }
+            mp.prepare()
+            mp.start()
+        }.onFailure {
+            speaking = false
+            mp.release()
+            file.delete()
+        }
     }
 
     fun shutdown() {
         tts?.stop()
         tts?.shutdown()
         tts = null
-        ready = false
+        ttsReady = false
+        player?.release()
+        player = null
+    }
+
+    private fun quote(value: String): String = buildString {
+        append('"')
+        for (ch in value) {
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("")
+                else -> if (ch.code >= 0x20) append(ch)
+            }
+        }
+        append('"')
     }
 
     private companion object {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.mtib.localtranscribe.BuildConfig
 import dev.mtib.localtranscribe.R
 import dev.mtib.localtranscribe.core.agent.BacklogStore
+import dev.mtib.localtranscribe.core.agent.TtsSettings
 import dev.mtib.localtranscribe.core.notion.NotionKeyStore
 import dev.mtib.localtranscribe.core.notion.NotionSync
 import dev.mtib.localtranscribe.phone.ui.IconBadge
@@ -77,6 +79,7 @@ fun SettingsScreen(context: Context, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AnalysisKeyCard(context)
+            VoiceCard(context)
             NotionCard(context)
             Panel {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -103,6 +106,74 @@ fun SettingsScreen(context: Context, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VoiceCard(context: Context) {
+    var url by remember { mutableStateOf(TtsSettings.url(context)) }
+    var open by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+
+    Panel {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBadge(icon = Icons.Filled.RecordVoiceOver, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.voice_title), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (url.isBlank()) {
+                        stringResource(R.string.voice_system)
+                    } else {
+                        stringResource(R.string.voice_server, url)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.size(8.dp))
+            TextButton(onClick = {
+                draft = url
+                open = true
+            }) { Text(stringResource(if (url.isBlank()) R.string.action_connect else R.string.action_change)) }
+        }
+    }
+
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(stringResource(R.string.voice_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.voice_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it.trim() },
+                        label = { Text(stringResource(R.string.voice_field)) },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    TtsSettings.setUrl(context, draft)
+                    url = TtsSettings.url(context)
+                    open = false
+                }) { Text(stringResource(R.string.action_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 }
 

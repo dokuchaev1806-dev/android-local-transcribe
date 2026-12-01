@@ -87,6 +87,11 @@
     <string name="tasks_done">Done</string>
     <string name="task_reminder_title">Task</string>
 
+    <string name="voice_title">Jarvis voice</string>
+    <string name="voice_system">System phone voice</string>
+    <string name="voice_server">Synthesis server: %1$s</string>
+    <string name="voice_hint">A small VITS model on the Mac reads answers instead of the system voice. Empty keeps the system voice.</string>
+    <string name="voice_field">Address (http://mac.local:8080)</string>
     <string name="notion_title">Notion</string>
     <string name="notion_missing">Not connected: paste an integration token and the page to write to.</string>
     <string name="notion_ready">Connected. Waiting for the first recording.</string>
