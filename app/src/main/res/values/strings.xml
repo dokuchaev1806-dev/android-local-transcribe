@@ -94,6 +94,16 @@
     <string name="notion_token_field">Токен интеграции</string>
     <string name="notion_parent_field">Страница (ссылка или id)</string>
 
+    <string name="ask_title">Спроси</string>
+    <string name="ask_hint">Например: что я обещал Ане?</string>
+    <string name="ask_action">Спросить</string>
+    <string name="ask_thinking">Ищу в записях и думаю…</string>
+    <string name="ask_answer">Ответ</string>
+    <string name="ask_sources">Источники</string>
+    <string name="ask_no_key">Без ключа DeepSeek приложение найдёт нужные фрагменты, но не ответит на вопрос. Ключ вводится в настройках.</string>
+    <string name="ask_no_hits">Ничего не нашлось. Попробуйте другие слова.</string>
+    <string name="ask_error">Не получилось: %1$s</string>
+
     <string name="delete_title">Удалить запись?</string>
     <string name="delete_text">Аудио и расшифровка будут удалены безвозвратно.</string>
 </resources>

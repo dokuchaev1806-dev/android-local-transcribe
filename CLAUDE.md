@@ -68,6 +68,8 @@ core/
   notion/               NotionKeyStore (Keystore-encrypted token + parent page), NotionClient
                         (pages, blocks, to-do checkboxes), NotionSync (incremental per-day pages and
                         one memory page; remembers page/block ids so nothing is duplicated).
+  search/               SearchIndex: dependency-free term-count search over transcripts and notes,
+                        used by the Ask screen to pick fragments for the model.
   export/               ShareHelper (share sheet) and ExportWriter, which publishes memory.md,
                         задачи.md, one markdown file per day, append-only transcripts and index.json
                         under Download/Запись via MediaStore (Q+), so the assistant can read the
@@ -81,6 +83,10 @@ phone/
   Screens.kt            RecordingList (grouped by day, with each day's total) / ActiveRecording
                         (waveform + live transcript) / Detail (playback + scrubber + share/delete;
                         hides the player once the audio was pruned).
+  TasksScreen.kt        task ledger with checkboxes, grouped by due date.
+  AskScreen.kt          question over recordings: local search picks fragments, DeepSeek answers
+                        with citations, sources open the recording.
+  SettingsScreen.kt     DeepSeek key and Notion connection (both stored encrypted).
   RecordingService      foreground service (mic) hosting capture; notification with Stop action +
                          live status; partial wakelock renewed in 10-minute slices. START_STICKY
                          while in day mode, with the day-mode flag in SharedPreferences so a

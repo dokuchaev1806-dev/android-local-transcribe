@@ -151,10 +151,18 @@ private fun AppNav(
                 onToggleDayMode = { onToggleDayMode(it) },
                 onOpenTasks = { nav.navigate("tasks") },
                 onOpenSettings = { nav.navigate("settings") },
+                onOpenAsk = { nav.navigate("ask") },
             )
         }
         composable("tasks") {
             TasksScreen(vm = vm, onBack = { nav.popBackStack() })
+        }
+        composable("ask") {
+            AskScreen(
+                context = context,
+                onOpen = { id -> nav.navigate("detail/$id") },
+                onBack = { nav.popBackStack() },
+            )
         }
         composable("settings") {
             SettingsScreen(context = context, onBack = { nav.popBackStack() })

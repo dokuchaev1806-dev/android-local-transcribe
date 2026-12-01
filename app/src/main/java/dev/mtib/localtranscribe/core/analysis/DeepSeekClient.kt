@@ -56,6 +56,30 @@ object DeepSeekClient {
         return analysis.copy(model = model, analyzedAt = System.currentTimeMillis())
     }
 
+    /** Answers a question over the given transcript fragments, citing them as [1], [2], … */
+    fun ask(apiKey: String, model: String, question: String, fragments: List<String>): String {
+        val request = ChatRequest(
+            model = model,
+            messages = listOf(
+                Message(role = "system", content = ASK_SYSTEM),
+                Message(role = "user", content = askPrompt(question, fragments)),
+            ),
+        )
+        val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request))
+        val parsed = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }
+            .getOrElse { throw Failure("Не удалось прочитать ответ DeepSeek", retryable = true) }
+        return parsed.choices.firstOrNull()?.message?.content?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: throw Failure("DeepSeek вернул пустой ответ", retryable = true)
+    }
+
+    private fun askPrompt(question: String, fragments: List<String>): String {
+        val context = fragments.mapIndexed { index, text ->
+            "[${index + 1}] " + text.take(ASK_FRAGMENT_CHARS)
+        }.joinToString("\n\n")
+        return "Вопрос: $question\n\nФрагменты расшифровок:\n$context"
+    }
+
     private fun post(apiKey: String, body: String): String {
         val connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -143,12 +167,19 @@ object DeepSeekClient {
         "Ты разбираешь расшифровку разговора на русском языке. Отвечай строго одним JSON-объектом " +
             "без пояснений и без markdown."
 
+    private const val ASK_SYSTEM =
+        "Ты отвечаешь на вопросы по расшифровкам разговоров. Отвечай по-русски, коротко и по делу. " +
+            "Ссылайся на фрагменты номерами в квадратных скобках, например [1]. " +
+            "Если ответа в тексте нет — прямо скажи, что не нашёл."
+
+    private const val ASK_FRAGMENT_CHARS = 1_800
+
     @Serializable
     private data class ChatRequest(
         val model: String,
         val messages: List<Message>,
         val temperature: Double = 0.2,
-        val response_format: ResponseFormat,
+        val response_format: ResponseFormat? = null,
     )
 
     @Serializable

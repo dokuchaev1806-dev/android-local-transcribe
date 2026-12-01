@@ -93,6 +93,16 @@
     <string name="notion_token_field">Integration token</string>
     <string name="notion_parent_field">Page (link or id)</string>
 
+    <string name="ask_title">Ask</string>
+    <string name="ask_hint">For example: what did I promise Anna?</string>
+    <string name="ask_action">Ask</string>
+    <string name="ask_thinking">Searching the recordings and thinking…</string>
+    <string name="ask_answer">Answer</string>
+    <string name="ask_sources">Sources</string>
+    <string name="ask_no_key">Without a DeepSeek key the app still finds the right fragments but won\'t answer. Add the key in settings.</string>
+    <string name="ask_no_hits">Nothing found. Try different words.</string>
+    <string name="ask_error">Failed: %1$s</string>
+
     <string name="delete_title">Delete recording?</string>
     <string name="delete_text">This permanently deletes the audio and transcript. Can\'t be undone.</string>
 </resources>
