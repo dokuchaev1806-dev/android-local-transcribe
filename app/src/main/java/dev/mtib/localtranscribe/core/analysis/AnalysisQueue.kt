@@ -1,6 +1,8 @@
 package dev.mtib.localtranscribe.core.analysis
 
 import android.content.Context
+import dev.mtib.localtranscribe.core.export.ExportWriter
+import dev.mtib.localtranscribe.core.memory.MemoryStore
 import dev.mtib.localtranscribe.core.session.RecordingRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +55,7 @@ object AnalysisQueue {
         val model = ApiKeyStore.model(ctx)
         val repository = RecordingRepository(ctx)
         val store = AnalysisStore(ctx)
+        val memory = MemoryStore(ctx)
 
         val pending = repository.list()
             .filter { it.transcript.isNotBlank() }
@@ -68,16 +71,25 @@ object AnalysisQueue {
         }
 
         var done = 0
+        var analyzed = 0
         for (session in pending) {
             _state.value = State.Running(done = done, total = pending.size)
             try {
-                val analysis = DeepSeekClient.analyze(apiKey, model, session.transcript)
+                val analysis = DeepSeekClient.analyze(
+                    apiKey = apiKey,
+                    model = model,
+                    transcript = session.transcript,
+                    known = memory.recentForPrompt(),
+                )
                 store.recordSuccess(session.id, analysis)
+                memory.add(analysis.facts, session.id)
+                analyzed++
                 done++
                 _lastAnalyzedId.value = session.id
             } catch (e: DeepSeekClient.Failure) {
                 store.recordFailure(session.id, store.get(session.id), e.message ?: "Ошибка разбора")
                 if (!e.retryable) {
+                    publish(ctx, analyzed)
                     _state.value = State.Failed(e.message ?: "Ошибка разбора")
                     return
                 }
@@ -86,7 +98,14 @@ object AnalysisQueue {
             }
             delay(BETWEEN_REQUESTS_MS)
         }
+        publish(ctx, analyzed)
         _state.value = State.Idle
+    }
+
+    /** Writes the readable copies under Download/Запись after a batch, so they track the analysis. */
+    private fun publish(context: Context, analyzed: Int) {
+        if (analyzed == 0) return
+        runCatching { ExportWriter.exportAll(context) }
     }
 
     private const val BETWEEN_REQUESTS_MS = 1_500L

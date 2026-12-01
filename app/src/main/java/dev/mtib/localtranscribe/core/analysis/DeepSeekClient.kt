@@ -24,7 +24,7 @@ object DeepSeekClient {
     /** A failed request: [retryable] is false for auth/quota problems where retrying won't help. */
     class Failure(message: String, val retryable: Boolean) : Exception(message)
 
-    fun analyze(apiKey: String, model: String, transcript: String): Analysis {
+    fun analyze(apiKey: String, model: String, transcript: String, known: List<String> = emptyList()): Analysis {
         val text = transcript.trim()
         if (text.isBlank()) return Analysis(model = model, analyzedAt = System.currentTimeMillis())
 
@@ -32,7 +32,7 @@ object DeepSeekClient {
             model = model,
             messages = listOf(
                 Message(role = "system", content = SYSTEM_PROMPT),
-                Message(role = "user", content = userPrompt(text.take(MAX_TRANSCRIPT_CHARS))),
+                Message(role = "user", content = userPrompt(text.take(MAX_TRANSCRIPT_CHARS), known)),
             ),
             response_format = ResponseFormat(type = "json_object"),
         )
@@ -85,21 +85,30 @@ object DeepSeekClient {
             .trim()
     }
 
-    private fun userPrompt(transcript: String): String = """
-        Разбери расшифровку разговора и верни один JSON-объект:
-        {"summary": "...", "important": ["..."], "events": ["..."], "tasks": [{"text": "...", "due": null}], "topics": ["..."]}
+    private fun userPrompt(transcript: String, known: List<String>): String {
+        val rules = """
+            Разбери расшифровку разговора и верни один JSON-объект:
+            {"summary": "...", "important": ["..."], "events": ["..."], "tasks": [{"text": "...", "due": null}], "facts": [{"text": "...", "who": "имя или null"}], "topics": ["..."]}
 
-        Правила:
-        - summary — 1–3 предложения о сути разговора;
-        - important — то, что стоит запомнить: факты, договорённости, цифры, имена;
-        - events — события и встречи, если в тексте названы дата или время;
-        - tasks — поручения и обещания, due — срок словами или null;
-        - topics — 2–5 коротких тем;
-        - чего нет в тексте — оставь пустым, не выдумывай.
-
-        Расшифровка:
-        $transcript
-    """.trimIndent()
+            Правила:
+            - summary — 1–3 предложения о сути разговора;
+            - important — то, что стоит запомнить: факты, договорённости, цифры, имена;
+            - events — события и встречи, если в тексте названы дата или время;
+            - tasks — поручения и обещания, due — срок словами или null;
+            - facts — устойчивые сведения, которые пригодятся в будущем: кто есть кто, что человек
+              любит или не любит, постоянные договорённости, номера, адреса. who — имя человека,
+              о котором факт, или null. Не повторяй задачи и события в facts;
+            - topics — 2–5 коротких тем;
+            - чего нет в тексте — оставь пустым, не выдумывай.
+        """.trimIndent()
+        val knownBlock = if (known.isEmpty()) {
+            ""
+        } else {
+            "\n\nЧто уже известно из прошлых разговоров (не повторяй это в facts):\n" +
+                known.joinToString("\n") { "- $it" }
+        }
+        return rules + knownBlock + "\n\nРасшифровка:\n" + transcript
+    }
 
     private const val SYSTEM_PROMPT =
         "Ты разбираешь расшифровку разговора на русском языке. Отвечай строго одним JSON-объектом " +

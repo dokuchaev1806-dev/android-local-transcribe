@@ -8,6 +8,13 @@ data class AnalysisTask(
     val due: String? = null,
 )
 
+/** One durable fact worth keeping beyond the chunk it was said in. */
+@Serializable
+data class MemoryFact(
+    val text: String,
+    val who: String? = null,
+)
+
 /** What DeepSeek made of one recording: the parts the app shows and later stages build on. */
 @Serializable
 data class Analysis(
@@ -16,6 +23,7 @@ data class Analysis(
     val events: List<String> = emptyList(),
     val tasks: List<AnalysisTask> = emptyList(),
     val topics: List<String> = emptyList(),
+    val facts: List<MemoryFact> = emptyList(),
     val model: String = "",
     val analyzedAt: Long = 0L,
 ) {

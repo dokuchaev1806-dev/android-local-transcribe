@@ -5,8 +5,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
 import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
+import dev.mtib.localtranscribe.core.export.ExportWriter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class LocalTranscribeApp : Application() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -18,6 +25,7 @@ class LocalTranscribeApp : Application() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
         AnalysisQueue.start(this)
+        scope.launch { runCatching { ExportWriter.exportAll(this@LocalTranscribeApp) } }
     }
 
     companion object {

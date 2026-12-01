@@ -254,6 +254,12 @@ private fun StorageFooter(audioBytes: Long, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Text(
+        stringResource(R.string.export_note),
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
