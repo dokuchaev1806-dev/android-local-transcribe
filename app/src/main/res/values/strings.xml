@@ -42,6 +42,15 @@
     <string name="no_speech">(речь не распознана)</string>
     <string name="tap_to_open">Открыть</string>
 
+    <string name="day_today">Сегодня</string>
+    <string name="day_yesterday">Вчера</string>
+    <string name="no_audio">без аудио</string>
+    <string name="audio_removed">Аудио удалено, чтобы не занимать место. Расшифровка сохранена.</string>
+    <string name="storage_note">Аудио на телефоне: %1$s\nАудио хранится 7 дней, расшифровка — всегда.</string>
+    <string name="size_mb">%1$d МБ</string>
+    <string name="size_gb">%1$.1f ГБ</string>
+    <string name="share_chooser">Поделиться записью</string>
+
     <string name="delete_title">Удалить запись?</string>
     <string name="delete_text">Аудио и расшифровка будут удалены безвозвратно.</string>
 </resources>

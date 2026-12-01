@@ -68,10 +68,16 @@ import dev.mtib.localtranscribe.R
 import dev.mtib.localtranscribe.core.RecordingController
 import dev.mtib.localtranscribe.core.export.ShareHelper
 import dev.mtib.localtranscribe.core.session.RecordingSession
+import dev.mtib.localtranscribe.phone.ui.DayGroup
 import dev.mtib.localtranscribe.phone.ui.Waveform
+import dev.mtib.localtranscribe.phone.ui.formatDayTitle
 import dev.mtib.localtranscribe.phone.ui.formatDuration
+import dev.mtib.localtranscribe.phone.ui.formatDurationHm
 import dev.mtib.localtranscribe.phone.ui.formatDurationHms
 import dev.mtib.localtranscribe.phone.ui.formatTimestamp
+import dev.mtib.localtranscribe.phone.ui.groupByDay
+import dev.mtib.localtranscribe.phone.ui.isToday
+import dev.mtib.localtranscribe.phone.ui.isYesterday
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -100,6 +106,9 @@ fun RecordingListScreen(
     val elapsed by RecordingController.elapsedMs.collectAsState()
     val committed by RecordingController.committed.collectAsState()
     val pending by RecordingController.pending.collectAsState()
+    val audioBytes by vm.audioBytes.collectAsState()
+
+    val groups = remember(sessions) { groupByDay(sessions) }
 
     Scaffold(
         floatingActionButton = {
@@ -145,8 +154,17 @@ fun RecordingListScreen(
                             )
                         }
                     }
-                    items(sessions, key = { it.id }) { session ->
-                        RecordingCard(session) { onOpen(session.id) }
+                    groups.forEach { group ->
+                        item(key = "day-${group.dayStart}") { DayHeader(group) }
+                        items(group.sessions, key = { it.id }) { session ->
+                            RecordingCard(session) { onOpen(session.id) }
+                        }
+                    }
+                    item(key = "storage") {
+                        StorageFooter(
+                            audioBytes = audioBytes,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                        )
                     }
                 }
             }
@@ -186,6 +204,45 @@ private fun DayModeRow(
             Switch(checked = checked, onCheckedChange = onToggle, enabled = enabled)
         }
     }
+}
+
+@Composable
+private fun DayHeader(group: DayGroup) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            when {
+                isToday(group.dayStart) -> stringResource(R.string.day_today)
+                isYesterday(group.dayStart) -> stringResource(R.string.day_yesterday)
+                else -> formatDayTitle(group.dayStart)
+            },
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            formatDurationHm(group.totalMs),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun StorageFooter(audioBytes: Long, modifier: Modifier = Modifier) {
+    val size = if (audioBytes >= 1_000_000_000L) {
+        stringResource(R.string.size_gb, audioBytes / 1_000_000_000.0)
+    } else {
+        stringResource(R.string.size_mb, (audioBytes / 1_000_000L).toInt())
+    }
+    Text(
+        stringResource(R.string.storage_note, size),
+        modifier = modifier.padding(horizontal = 4.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -270,11 +327,20 @@ private fun RecordingCard(session: RecordingSession, onClick: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatTimestamp(session.meta.createdAt), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    formatDuration(session.meta.durationMs),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (session.meta.audioDeleted) {
+                        Text(
+                            stringResource(R.string.no_audio),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        formatDuration(session.meta.durationMs),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
             Spacer(Modifier.height(6.dp))
             Text(
@@ -393,6 +459,9 @@ fun RecordingDetailScreen(
     var durationMs by remember { mutableIntStateOf(0) }
 
     // Prepare the player once the session is loaded so the scrubber has a length up front.
+    val audioFile = session?.let { vm.repository.audioFile(it.id) }
+    val hasAudio = audioFile?.exists() == true
+
     LaunchedEffect(session?.id) {
         val current = session ?: return@LaunchedEffect
         val file = vm.repository.audioFile(current.id)
@@ -460,14 +529,16 @@ fun RecordingDetailScreen(
                             menuOpen = false
                             s?.let { context.startActivity(ShareHelper.shareIntent(context, vm.repository, it, ShareHelper.Mode.TEXT)) }
                         })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.share_audio)) }, onClick = {
-                            menuOpen = false
-                            s?.let { context.startActivity(ShareHelper.shareIntent(context, vm.repository, it, ShareHelper.Mode.AUDIO)) }
-                        })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.share_audio_text)) }, onClick = {
-                            menuOpen = false
-                            s?.let { context.startActivity(ShareHelper.shareIntent(context, vm.repository, it, ShareHelper.Mode.BOTH)) }
-                        })
+                        if (hasAudio) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.share_audio)) }, onClick = {
+                                menuOpen = false
+                                s?.let { context.startActivity(ShareHelper.shareIntent(context, vm.repository, it, ShareHelper.Mode.AUDIO)) }
+                            })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.share_audio_text)) }, onClick = {
+                                menuOpen = false
+                                s?.let { context.startActivity(ShareHelper.shareIntent(context, vm.repository, it, ShareHelper.Mode.BOTH)) }
+                            })
+                        }
                     }
                     IconButton(onClick = { showDeleteConfirm = true }) {
                         Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete))
@@ -478,41 +549,51 @@ fun RecordingDetailScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
             if (s != null) {
+                if (!hasAudio) {
+                    Text(
+                        stringResource(R.string.audio_removed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
                 val total = durationMs.coerceAtLeast(1)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
-                        if (!prepared) return@IconButton
-                        if (playing) {
-                            runCatching { player.pause() }
-                            playing = false
-                        } else {
-                            runCatching { player.start() }
-                            playing = true
+                if (hasAudio) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            if (!prepared) return@IconButton
+                            if (playing) {
+                                runCatching { player.pause() }
+                                playing = false
+                            } else {
+                                runCatching { player.start() }
+                                playing = true
+                            }
+                        }) {
+                            Icon(
+                                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(
+                                    if (playing) R.string.action_pause else R.string.action_play,
+                                ),
+                            )
                         }
-                    }) {
-                        Icon(
-                            if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = stringResource(
-                                if (playing) R.string.action_pause else R.string.action_play,
-                            ),
+                        Slider(
+                            value = positionMs.coerceIn(0, total).toFloat(),
+                            onValueChange = {
+                                positionMs = it.toInt()
+                                runCatching { player.seekTo(positionMs) }
+                            },
+                            valueRange = 0f..total.toFloat(),
+                            enabled = prepared,
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                    Slider(
-                        value = positionMs.coerceIn(0, total).toFloat(),
-                        onValueChange = {
-                            positionMs = it.toInt()
-                            runCatching { player.seekTo(positionMs) }
-                        },
-                        valueRange = 0f..total.toFloat(),
-                        enabled = prepared,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatDuration(positionMs.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatDuration(durationMs.toLong()), color = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.height(16.dp))
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatDuration(positionMs.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatDuration(durationMs.toLong()), color = MaterialTheme.colorScheme.primary)
-                }
-                Spacer(Modifier.height(16.dp))
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Text(
                         s.transcript.ifBlank { stringResource(R.string.no_speech) },

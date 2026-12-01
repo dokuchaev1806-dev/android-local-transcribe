@@ -9,6 +9,8 @@ data class RecordingMeta(
     val durationMs: Long,
     val sampleRate: Int,
     val origin: String,
+    /** True once the WAV was pruned for storage; the transcript and metadata stay. */
+    val audioDeleted: Boolean = false,
 )
 
 /** A recording on disk: metadata plus the (lazily loaded) transcript text. */

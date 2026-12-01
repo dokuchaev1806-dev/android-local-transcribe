@@ -6,6 +6,7 @@ import java.io.File
 
 /** File-backed store of recordings under filesDir/recordings/<id>/{audio.wav,transcript.txt,meta.json}. */
 class RecordingRepository(context: Context) {
+    private val appContext = context.applicationContext
     private val root = File(context.filesDir, "recordings").apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
@@ -17,8 +18,12 @@ class RecordingRepository(context: Context) {
     fun newId(now: Long): String = "rec-$now"
 
     fun save(meta: RecordingMeta, transcript: String) {
-        metaFile(meta.id).writeText(json.encodeToString(RecordingMeta.serializer(), meta))
+        writeMeta(meta)
         transcriptFile(meta.id).writeText(transcript)
+    }
+
+    private fun writeMeta(meta: RecordingMeta) {
+        metaFile(meta.id).writeText(json.encodeToString(RecordingMeta.serializer(), meta))
     }
 
     fun get(id: String): RecordingSession? {
@@ -41,7 +46,45 @@ class RecordingRepository(context: Context) {
         .filter { it.meta.createdAt >= sinceMs }
         .sumOf { it.meta.durationMs }
 
+    /** Bytes of audio still on disk; transcripts are tiny and not counted. */
+    fun audioBytes(): Long =
+        root.listFiles { f -> f.isDirectory }?.sumOf { audioFile(it.name).length() } ?: 0L
+
+    /**
+     * Deletes the WAV of sessions older than [keepDays], keeping transcript and metadata, so a long
+     * day-mode history doesn't fill the phone. Runs at most once per [PRUNE_INTERVAL_MS].
+     * Returns the number of recordings whose audio was removed.
+     */
+    fun pruneOldAudio(keepDays: Int = AUDIO_RETENTION_DAYS): Int {
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(KEY_LAST_PRUNE, 0L) < PRUNE_INTERVAL_MS) return 0
+        val cutoffMs = now - keepDays * DAY_MS
+        var removed = 0
+        for (session in list()) {
+            if (session.meta.createdAt >= cutoffMs || session.meta.audioDeleted) continue
+            val audio = audioFile(session.id)
+            if (!audio.exists()) continue
+            if (audio.delete()) {
+                writeMeta(session.meta.copy(audioDeleted = true))
+                removed++
+            }
+        }
+        prefs.edit().putLong(KEY_LAST_PRUNE, now).apply()
+        return removed
+    }
+
     fun delete(id: String) {
         sessionDir(id).deleteRecursively()
+    }
+
+    private companion object {
+        const val PREFS = "recording_prefs"
+        const val KEY_LAST_PRUNE = "last_audio_prune"
+        const val PRUNE_INTERVAL_MS = 12L * 60 * 60 * 1000
+        const val DAY_MS = 24L * 60 * 60 * 1000
+
+        /** Audio older than this is pruned; the transcript is kept forever. */
+        const val AUDIO_RETENTION_DAYS = 7
     }
 }

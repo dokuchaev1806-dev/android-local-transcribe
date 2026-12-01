@@ -32,3 +32,18 @@ fun formatDurationHms(ms: Long): String {
     val seconds = totalSeconds % 60
     return "%d:%02d:%02d".format(hours, minutes, seconds)
 }
+
+/** "H:MM" for day totals: precise enough, without the seconds noise. */
+fun formatDurationHm(ms: Long): String {
+    val totalMinutes = ms / 60000
+    return "%d:%02d".format(totalMinutes / 60, totalMinutes % 60)
+}
+
+/** Calendar day title: "Сегодня", "Вчера", else the date with the year only when it differs. */
+fun formatDayTitle(dayStart: Long): String {
+    val date = Date(dayStart)
+    val when_ = Calendar.getInstance().apply { time = date }
+    val thisYear = Calendar.getInstance().get(Calendar.YEAR)
+    val pattern = if (when_.get(Calendar.YEAR) == thisYear) "d MMMM" else "d MMMM yyyy"
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(date)
+}

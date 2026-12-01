@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import dev.mtib.localtranscribe.R
 import dev.mtib.localtranscribe.core.session.RecordingRepository
 import dev.mtib.localtranscribe.core.session.RecordingSession
 import java.io.File
@@ -47,6 +48,6 @@ object ShareHelper {
                 }
             }
         }
-        return Intent.createChooser(base, "Share recording")
+        return Intent.createChooser(base, context.getString(R.string.share_chooser))
     }
 }

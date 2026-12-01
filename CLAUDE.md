@@ -51,12 +51,14 @@ core/
   audio/                AudioSource iface; PhoneAudioSource (AudioRecord, VOICE_RECOGNITION pinned to
                         built-in mic); WavWriter (streaming PCM16 WAV).
   session/              RecordingRepository (filesDir/recordings/<id>/{audio.wav,transcript.txt,
-                        meta.json}) + RecordingMeta (kotlinx.serialization).
+                        meta.json}) + RecordingMeta (kotlinx.serialization). Prunes WAVs older
+                        than 7 days (meta.audioDeleted, transcript kept) at most once per 12 h.
   export/ShareHelper    FileProvider share intents (audio / text / both).
 phone/
   MainActivity          Compose NavHost; handles configChanges so rotation never recreates it.
-  Screens.kt            RecordingList / ActiveRecording (waveform + live transcript) / Detail
-                        (playback + scrubber + share/delete).
+  Screens.kt            RecordingList (grouped by day, with each day's total) / ActiveRecording
+                        (waveform + live transcript) / Detail (playback + scrubber + share/delete;
+                        hides the player once the audio was pruned).
   RecordingService      foreground service (mic) hosting capture; notification with Stop action +
                          live status; partial wakelock renewed in 10-minute slices. START_STICKY
                          while in day mode, with the day-mode flag in SharedPreferences so a

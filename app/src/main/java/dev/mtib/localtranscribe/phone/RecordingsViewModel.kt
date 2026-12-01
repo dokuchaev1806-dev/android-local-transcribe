@@ -16,14 +16,25 @@ class RecordingsViewModel(app: Application) : AndroidViewModel(app) {
     private val _sessions = MutableStateFlow<List<RecordingSession>>(emptyList())
     val sessions = _sessions.asStateFlow()
 
+    private val _audioBytes = MutableStateFlow(0L)
+    val audioBytes = _audioBytes.asStateFlow()
+
     fun refresh() {
-        viewModelScope.launch(Dispatchers.IO) { _sessions.value = repository.list() }
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.pruneOldAudio()
+            load()
+        }
     }
 
     fun delete(id: String) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.delete(id)
-            _sessions.value = repository.list()
+            load()
         }
+    }
+
+    private fun load() {
+        _sessions.value = repository.list()
+        _audioBytes.value = repository.audioBytes()
     }
 }

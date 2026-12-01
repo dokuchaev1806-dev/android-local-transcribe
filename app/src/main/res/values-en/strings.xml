@@ -41,6 +41,15 @@
     <string name="no_speech">(no speech detected)</string>
     <string name="tap_to_open">Tap to open</string>
 
+    <string name="day_today">Today</string>
+    <string name="day_yesterday">Yesterday</string>
+    <string name="no_audio">no audio</string>
+    <string name="audio_removed">Audio was deleted to save space. The transcript is kept.</string>
+    <string name="storage_note">Audio on the phone: %1$s\nAudio is kept for 7 days, transcripts forever.</string>
+    <string name="size_mb">%1$d MB</string>
+    <string name="size_gb">%1$.1f GB</string>
+    <string name="share_chooser">Share recording</string>
+
     <string name="delete_title">Delete recording?</string>
     <string name="delete_text">This permanently deletes the audio and transcript. Can\'t be undone.</string>
 </resources>
