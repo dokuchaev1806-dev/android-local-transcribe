@@ -4,7 +4,7 @@ import android.content.Context
 import dev.mtib.localtranscribe.core.RecordingController
 import dev.mtib.localtranscribe.core.analysis.ApiKeyStore
 import dev.mtib.localtranscribe.core.analysis.DeepSeekClient
-import dev.mtib.localtranscribe.core.memory.MemoryFact
+import dev.mtib.localtranscribe.core.analysis.MemoryFact
 import dev.mtib.localtranscribe.core.memory.MemoryStore
 import dev.mtib.localtranscribe.core.search.SearchIndex
 import dev.mtib.localtranscribe.core.tasks.TaskStore
@@ -92,7 +92,7 @@ object AgentEngine {
                 .minByOrNull { it.first }
                 ?: return@collect
             val after = (hit.first + hit.second.length).coerceAtMost(text.length)
-            val command = text.substring(after).trim(*TRIM)
+            val command = text.substring(after).trim { it in TRIM }
             cursor = after
             if (command.length < 3) return@collect
             cursor = after + command.length
@@ -189,7 +189,7 @@ object AgentEngine {
     private fun formatStamp(epochMs: Long): String =
         SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(java.util.Date(epochMs))
 
-    private val TRIM = arrayOf<Char>(' ', ',', '.', '!', '?', ':', ';', '—', '-', '…')
+    private val TRIM = setOf(' ', ',', '.', '!', '?', ':', ';', '—', '-', '…')
     private const val FILE = "agent.json"
     private const val MAX_MESSAGES = 100
 }

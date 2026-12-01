@@ -35,6 +35,11 @@ class Speaker(context: Context) {
                     override fun onError(utteranceId: String?, errorCode: Int) {
                         speaking = false
                     }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        speaking = false
+                    }
                 },
             )
         }
