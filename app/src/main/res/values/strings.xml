@@ -64,6 +64,7 @@
     <string name="analysis_important">Важное</string>
     <string name="analysis_events">События</string>
     <string name="analysis_tasks">Задачи</string>
+    <string name="analysis_people">Люди</string>
     <string name="analysis_topics">Темы: %1$s</string>
     <string name="action_change">Изменить</string>
     <string name="action_enter_key">Ввести ключ</string>

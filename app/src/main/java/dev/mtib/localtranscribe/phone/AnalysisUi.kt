@@ -1,7 +1,6 @@
 package dev.mtib.localtranscribe.phone
 
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,9 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,15 +30,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
 import dev.mtib.localtranscribe.R
 import dev.mtib.localtranscribe.core.analysis.Analysis
 import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 import dev.mtib.localtranscribe.core.analysis.ApiKeyStore
+import dev.mtib.localtranscribe.phone.ui.IconBadge
+import dev.mtib.localtranscribe.phone.ui.Panel
 
 /** Settings card for the DeepSeek key, plus a one-line status of the analysis queue. */
 @Composable
@@ -44,15 +51,20 @@ fun AnalysisKeyCard(context: Context, modifier: Modifier = Modifier) {
     var dialogOpen by remember { mutableStateOf(false) }
     val queueState by AnalysisQueue.state.collectAsState()
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+    Panel(
+        modifier,
+        container = if (hasKey) {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.10f)
+        },
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            IconBadge(icon = Icons.Filled.AutoAwesome, tint = MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.size(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.analysis_title), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(2.dp))
@@ -71,7 +83,7 @@ fun AnalysisKeyCard(context: Context, modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(8.dp))
             TextButton(onClick = { dialogOpen = true }) {
                 Text(stringResource(if (hasKey) R.string.action_change else R.string.action_enter_key))
             }
@@ -154,27 +166,51 @@ private fun AnalysisKeyDialog(
 /** The notes DeepSeek made of a recording: summary first, then the lists it found. */
 @Composable
 fun AnalysisSections(analysis: Analysis, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (analysis.summary.isNotBlank()) {
-            AnalysisSectionTitle(stringResource(R.string.analysis_summary))
-            Text(analysis.summary, style = MaterialTheme.typography.bodyLarge)
+            AnalysisSection(Icons.Filled.AutoAwesome, stringResource(R.string.analysis_summary), MaterialTheme.colorScheme.secondary) {
+                Text(analysis.summary, style = MaterialTheme.typography.bodyLarge)
+            }
         }
-        AnalysisListSection(R.string.analysis_important, analysis.important)
-        AnalysisListSection(R.string.analysis_events, analysis.events)
+        if (analysis.important.isNotEmpty()) {
+            AnalysisSection(Icons.Filled.Star, stringResource(R.string.analysis_important), MaterialTheme.colorScheme.tertiary) {
+                analysis.important.forEach { BulletLine(it) }
+            }
+        }
+        if (analysis.events.isNotEmpty()) {
+            AnalysisSection(Icons.Filled.Event, stringResource(R.string.analysis_events), MaterialTheme.colorScheme.primary) {
+                analysis.events.forEach { BulletLine(it) }
+            }
+        }
         if (analysis.tasks.isNotEmpty()) {
-            AnalysisSectionTitle(stringResource(R.string.analysis_tasks))
-            analysis.tasks.forEach { task ->
-                val due = task.due?.takeIf { it.isNotBlank() }
-                Text(
-                    if (due != null) "• ${task.text} — $due" else "• ${task.text}",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+            AnalysisSection(Icons.Filled.CheckCircle, stringResource(R.string.analysis_tasks), MaterialTheme.colorScheme.primary) {
+                analysis.tasks.forEach { task ->
+                    val due = task.due?.takeIf { it.isNotBlank() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.size(16.dp).padding(top = 2.dp),
+                        )
+                        Text(
+                            if (due != null) "${task.text} · $due" else task.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            }
+        }
+        val people = analysis.facts.mapNotNull { it.who }.filter { it.isNotBlank() }.distinct()
+        if (people.isNotEmpty()) {
+            AnalysisSection(Icons.Filled.People, stringResource(R.string.analysis_people), MaterialTheme.colorScheme.secondary) {
+                Text(people.joinToString(", "), style = MaterialTheme.typography.bodyLarge)
             }
         }
         if (analysis.topics.isNotEmpty()) {
             Text(
-                stringResource(R.string.analysis_topics, analysis.topics.joinToString(", ")),
-                style = MaterialTheme.typography.bodyMedium,
+                stringResource(R.string.analysis_topics, analysis.topics.joinToString(" · ")),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -182,33 +218,25 @@ fun AnalysisSections(analysis: Analysis, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AnalysisSectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 6.dp),
-    )
-}
-
-@Composable
-private fun AnalysisListSection(titleRes: Int, items: List<String>) {
-    if (items.isEmpty()) return
-    AnalysisSectionTitle(stringResource(titleRes))
-    items.forEach { item ->
-        Text("• $item", style = MaterialTheme.typography.bodyLarge)
+private fun AnalysisSection(
+    icon: ImageVector,
+    title: String,
+    tint: Color,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconBadge(icon = icon, tint = tint, size = 26)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = tint)
+        }
+        Spacer(Modifier.height(6.dp))
+        Column(Modifier.padding(start = 34.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            content()
+        }
     }
 }
 
-/** Two-line summary for a recording card. */
 @Composable
-fun AnalysisSummaryLine(analysis: Analysis, modifier: Modifier = Modifier) {
-    Text(
-        analysis.summary,
-        modifier = modifier,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
+private fun BulletLine(text: String) {
+    Text("• $text", style = MaterialTheme.typography.bodyLarge)
 }

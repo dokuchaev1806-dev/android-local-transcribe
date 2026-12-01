@@ -63,6 +63,7 @@
     <string name="analysis_important">Important</string>
     <string name="analysis_events">Events</string>
     <string name="analysis_tasks">Tasks</string>
+    <string name="analysis_people">People</string>
     <string name="analysis_topics">Topics: %1$s</string>
     <string name="action_change">Change</string>
     <string name="action_enter_key">Enter key</string>

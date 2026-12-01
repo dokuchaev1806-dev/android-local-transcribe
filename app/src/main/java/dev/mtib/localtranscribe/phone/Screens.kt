@@ -2,6 +2,7 @@ package dev.mtib.localtranscribe.phone
 
 import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,21 +20,26 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,8 +65,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +82,10 @@ import dev.mtib.localtranscribe.core.analysis.AnalysisStore
 import dev.mtib.localtranscribe.core.export.ShareHelper
 import dev.mtib.localtranscribe.core.session.RecordingSession
 import dev.mtib.localtranscribe.phone.ui.DayGroup
+import dev.mtib.localtranscribe.phone.ui.IconBadge
+import dev.mtib.localtranscribe.phone.ui.MetaChip
+import dev.mtib.localtranscribe.phone.ui.Panel
+import dev.mtib.localtranscribe.phone.ui.PulsingDot
 import dev.mtib.localtranscribe.phone.ui.Waveform
 import dev.mtib.localtranscribe.phone.ui.formatDayTitle
 import dev.mtib.localtranscribe.phone.ui.formatDuration
@@ -118,12 +132,41 @@ fun RecordingListScreen(
     val groups = remember(sessions) { groupByDay(sessions) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.weight(1f))
+                if (dayActive) {
+                    MetaChip(
+                        icon = Icons.Filled.AllInclusive,
+                        text = stringResource(R.string.day_mode_title),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        },
         floatingActionButton = {
             if (!active) {
                 ExtendedFloatingActionButton(
                     onClick = onNew,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = MaterialTheme.shapes.large,
                     icon = { Icon(Icons.Filled.Mic, contentDescription = null) },
-                    text = { Text(stringResource(R.string.action_new_recording)) },
+                    text = {
+                        Text(
+                            stringResource(R.string.action_new_recording),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
                 )
             }
         },
@@ -133,24 +176,34 @@ fun RecordingListScreen(
                 checked = dayActive,
                 enabled = dayActive || !active,
                 onToggle = onToggleDayMode,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
             )
             AnalysisKeyCard(
                 context = context,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
             )
             if (!active && sessions.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    IconBadge(Icons.Filled.Mic, MaterialTheme.colorScheme.primary, size = 88)
+                    Spacer(Modifier.height(18.dp))
                     Text(
                         stringResource(R.string.empty_state),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (active) {
                         item(key = "ongoing") {
@@ -174,7 +227,7 @@ fun RecordingListScreen(
                     item(key = "storage") {
                         StorageFooter(
                             audioBytes = audioBytes,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                            modifier = Modifier.padding(top = 12.dp),
                         )
                     }
                 }
@@ -190,18 +243,16 @@ private fun DayModeRow(
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(
-            1.dp,
-            if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-        ),
-    ) {
+    Panel(modifier, container = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            IconBadge(
+                icon = Icons.Filled.AllInclusive,
+                tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.size(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.day_mode_title), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(2.dp))
@@ -211,7 +262,7 @@ private fun DayModeRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(8.dp))
             Switch(checked = checked, onCheckedChange = onToggle, enabled = enabled)
         }
     }
@@ -220,10 +271,15 @@ private fun DayModeRow(
 @Composable
 private fun DayHeader(group: DayGroup) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            Modifier
+                .size(width = 3.dp, height = 15.dp)
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)),
+        )
+        Spacer(Modifier.size(9.dp))
         Text(
             when {
                 isToday(group.dayStart) -> stringResource(R.string.day_today)
@@ -231,8 +287,9 @@ private fun DayHeader(group: DayGroup) {
                 else -> formatDayTitle(group.dayStart)
             },
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurface,
         )
+        Spacer(Modifier.weight(1f))
         Text(
             formatDurationHm(group.totalMs),
             style = MaterialTheme.typography.labelMedium,
@@ -248,18 +305,19 @@ private fun StorageFooter(audioBytes: Long, modifier: Modifier = Modifier) {
     } else {
         stringResource(R.string.size_mb, (audioBytes / 1_000_000L).toInt())
     }
-    Text(
-        stringResource(R.string.storage_note, size),
-        modifier = modifier.padding(horizontal = 4.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(
-        stringResource(R.string.export_note),
-        modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Column(modifier.padding(horizontal = 4.dp)) {
+        Text(
+            stringResource(R.string.storage_note, size),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.export_note),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        )
+    }
 }
 
 @Composable
@@ -278,97 +336,111 @@ private fun OngoingCard(
         dayMode -> stringResource(R.string.state_recording_day)
         else -> stringResource(R.string.state_recording)
     }
+    val dotColor = when {
+        preparing || finalizing -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.error
+    }
     val base = committed.trim()
     val tail = when {
-        base.isNotEmpty() -> base.takeLast(120) + if (pending) " …" else ""
+        base.isNotEmpty() -> base.takeLast(140) + if (pending) " …" else ""
         pending -> stringResource(R.string.state_listening)
         else -> ""
     }
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.background(
+                Brush.verticalGradient(
+                    listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), Color.Transparent),
+                ),
+            ),
+        ) {
+            Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (preparing || finalizing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    } else {
-                        Icon(
-                            Icons.Filled.FiberManualRecord,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    PulsingDot(dotColor)
                     Spacer(Modifier.size(8.dp))
                     Text(label, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.weight(1f))
+                    if (dayMode) {
+                        MetaChip(
+                            icon = Icons.Filled.AllInclusive,
+                            text = stringResource(R.string.day_mode_title),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
-                if (!preparing) {
-                    Text(
-                        formatDuration(elapsedMs),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (preparing) "…" else formatDuration(elapsedMs),
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    tail.ifBlank { "…" },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                tail.ifBlank { "…" },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.tap_to_open),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
 
 @Composable
 private fun RecordingCard(session: RecordingSession, analysis: Analysis?, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
-    ) {
+    Panel(Modifier.clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTimestamp(session.meta.createdAt), style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (session.meta.audioDeleted) {
-                        Text(
-                            stringResource(R.string.no_audio),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Spacer(Modifier.weight(1f))
+                MetaChip(
+                    icon = Icons.Filled.Schedule,
+                    text = formatDuration(session.meta.durationMs),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(
+                analysis?.summary?.takeIf { it.isNotBlank() }
+                    ?: session.transcript.ifBlank { stringResource(R.string.no_speech) },
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val tasks = analysis?.tasks?.size ?: 0
+            val people = analysis?.facts?.mapNotNull { it.who }?.filter { it.isNotBlank() }?.distinct().orEmpty()
+            if (tasks > 0 || people.isNotEmpty() || session.meta.audioDeleted) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (tasks > 0) {
+                        MetaChip(
+                            icon = Icons.Filled.CheckCircle,
+                            text = tasks.toString(),
+                            tint = MaterialTheme.colorScheme.tertiary,
                         )
                     }
-                    Text(
-                        formatDuration(session.meta.durationMs),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    if (people.isNotEmpty()) {
+                        MetaChip(
+                            icon = Icons.Filled.Person,
+                            text = people.take(2).joinToString(", "),
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    if (session.meta.audioDeleted) {
+                        MetaChip(
+                            icon = Icons.Filled.VolumeOff,
+                            text = stringResource(R.string.no_audio),
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.height(6.dp))
-            if (analysis != null && analysis.summary.isNotBlank()) {
-                AnalysisSummaryLine(analysis)
-            } else {
-                Text(
-                    session.transcript.ifBlank { stringResource(R.string.no_speech) },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -418,46 +490,78 @@ fun ActiveRecordingScreen(onStopped: () -> Unit) {
     LaunchedEffect(committed) { transcriptScroll.animateScrollTo(transcriptScroll.maxValue) }
 
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(24.dp),
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PulsingDot(
+                if (isPreparing || isFinalizing) MaterialTheme.colorScheme.tertiary
+                else MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                when {
+                    isPreparing -> stringResource(R.string.state_loading_model)
+                    isFinalizing -> stringResource(R.string.state_finalizing)
+                    dayMode -> stringResource(R.string.state_recording_day)
+                    else -> stringResource(R.string.state_recording)
+                },
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
-            when {
-                isPreparing -> stringResource(R.string.state_loading_model)
-                isFinalizing -> stringResource(R.string.state_finalizing)
-                else -> formatDuration(elapsed)
-            },
-            fontSize = 44.sp,
+            if (isPreparing) "…" else formatDuration(elapsed),
+            fontSize = 52.sp,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
         )
         if (dayMode) {
-            Text(
-                stringResource(R.string.day_total, formatDurationHms(todayTotal)),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Spacer(Modifier.height(6.dp))
+            MetaChip(
+                icon = Icons.Filled.AllInclusive,
+                text = stringResource(R.string.day_total, formatDurationHms(todayTotal)),
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
-        Spacer(Modifier.height(16.dp))
-        Waveform(levels = waveform, modifier = Modifier.fillMaxWidth().height(96.dp))
-        Spacer(Modifier.height(16.dp))
-        Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(transcriptScroll),
-        ) {
-            Text(committed, fontSize = 18.sp, color = MaterialTheme.colorScheme.onBackground)
-            if (pending) {
-                AnimatedDots(modifier = Modifier.padding(top = if (committed.isBlank()) 0.dp else 8.dp))
+        Spacer(Modifier.height(18.dp))
+        Panel {
+            Waveform(
+                levels = waveform,
+                modifier = Modifier.fillMaxWidth().height(96.dp).padding(14.dp),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Panel(Modifier.weight(1f)) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(transcriptScroll).padding(16.dp),
+            ) {
+                Text(
+                    committed,
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (pending) {
+                    AnimatedDots(modifier = Modifier.padding(top = if (committed.isBlank()) 0.dp else 8.dp))
+                }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         Button(
             onClick = { RecordingService.stop(context) },
             enabled = isRecording,
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            shape = MaterialTheme.shapes.large,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+            ),
             modifier = Modifier.fillMaxWidth().height(56.dp),
         ) {
             Icon(Icons.Filled.Stop, contentDescription = null)
             Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.action_stop))
+            Text(stringResource(R.string.action_stop), fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -577,60 +681,79 @@ fun RecordingDetailScreen(
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
             if (s != null) {
                 if (!hasAudio) {
-                    Text(
-                        stringResource(R.string.audio_removed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(16.dp))
+                    Panel {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(
+                                icon = Icons.Filled.VolumeOff,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.size(12.dp))
+                            Text(
+                                stringResource(R.string.audio_removed),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
                 val total = durationMs.coerceAtLeast(1)
                 if (hasAudio) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = {
-                            if (!prepared) return@IconButton
-                            if (playing) {
-                                runCatching { player.pause() }
-                                playing = false
-                            } else {
-                                runCatching { player.start() }
-                                playing = true
+                    Panel {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = {
+                                    if (!prepared) return@IconButton
+                                    if (playing) {
+                                        runCatching { player.pause() }
+                                        playing = false
+                                    } else {
+                                        runCatching { player.start() }
+                                        playing = true
+                                    }
+                                }) {
+                                    Icon(
+                                        if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                        contentDescription = stringResource(
+                                            if (playing) R.string.action_pause else R.string.action_play,
+                                        ),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Slider(
+                                    value = positionMs.coerceIn(0, total).toFloat(),
+                                    onValueChange = {
+                                        positionMs = it.toInt()
+                                        runCatching { player.seekTo(positionMs) }
+                                    },
+                                    valueRange = 0f..total.toFloat(),
+                                    enabled = prepared,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
-                        }) {
-                            Icon(
-                                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = stringResource(
-                                    if (playing) R.string.action_pause else R.string.action_play,
-                                ),
-                            )
+                            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(formatDuration(positionMs.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(formatDuration(durationMs.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
-                        Slider(
-                            value = positionMs.coerceIn(0, total).toFloat(),
-                            onValueChange = {
-                                positionMs = it.toInt()
-                                runCatching { player.seekTo(positionMs) }
-                            },
-                            valueRange = 0f..total.toFloat(),
-                            enabled = prepared,
-                            modifier = Modifier.weight(1f),
-                        )
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatDuration(positionMs.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(formatDuration(durationMs.toLong()), color = MaterialTheme.colorScheme.primary)
-                    }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    Text(
-                        s.transcript.ifBlank { stringResource(R.string.no_speech) },
-                        fontSize = 17.sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    val notes = analysis
-                    if (notes != null && !notes.isEmpty) {
-                        Spacer(Modifier.height(24.dp))
-                        AnalysisSections(notes)
+                    Panel {
+                        Text(
+                            s.transcript.ifBlank { stringResource(R.string.no_speech) },
+                            modifier = Modifier.padding(16.dp),
+                            fontSize = 16.sp,
+                            lineHeight = 24.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    if (analysis != null && !analysis.isEmpty) {
+                        Spacer(Modifier.height(12.dp))
+                        Panel {
+                            AnalysisSections(analysis, modifier = Modifier.padding(16.dp))
+                        }
                     }
                 }
             }
