@@ -26,7 +26,7 @@ class PeopleIndex(context: Context) {
     private val repository = RecordingRepository(app)
 
     /** Names we have facts about, most recently mentioned first. */
-    fun names(): List<String> = memory.all()
+    fun names(): List<String> = memory.entries()
         .filter { !it.who.isNullOrBlank() }
         .groupBy { it.who!! }
         .mapValues { (_, facts) -> facts.maxOf { it.lastSeen } }
@@ -43,7 +43,7 @@ class PeopleIndex(context: Context) {
         }
         return PersonView(
             name = name,
-            facts = memory.all().filter { it.who?.equals(name, true) == true }.sortedByDescending { it.lastSeen },
+            facts = memory.entries().filter { it.who?.equals(name, true) == true }.sortedByDescending { it.lastSeen },
             tasks = tasks.all().filter { it.text.lowercase().contains(needle) },
             recordings = mentioned,
         )

@@ -24,8 +24,10 @@ In the app: Settings -> Jarvis voice -> http://<mac-ip>:8080
 """
 
 import argparse
+import glob
 import io
 import json
+import os
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -36,11 +38,14 @@ TTS = None
 
 
 def build_tts(model_dir: str, data_dir: str, threads: int):
+    onnx = sorted(glob.glob(os.path.join(model_dir, "*.onnx")))
+    if not onnx:
+        raise SystemExit(f"no .onnx in {model_dir}")
     config = sherpa_onnx.OfflineTtsConfig(
         model=sherpa_onnx.OfflineTtsModelConfig(
             vits=sherpa_onnx.OfflineTtsVitsModelConfig(
-                model=f"{model_dir}/ru_RU-irina-medium.onnx",
-                tokens=f"{model_dir}/tokens.txt",
+                model=onnx[0],
+                tokens=os.path.join(model_dir, "tokens.txt"),
                 data_dir=data_dir,
             ),
             num_threads=threads,
