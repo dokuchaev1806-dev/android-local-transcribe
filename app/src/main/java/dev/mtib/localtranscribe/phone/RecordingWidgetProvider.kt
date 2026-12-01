@@ -87,7 +87,7 @@ class RecordingWidgetProvider : AppWidgetProvider() {
                         setViewVisibility(R.id.widget_duration, View.VISIBLE)
                         setTextViewText(R.id.widget_duration, formatDuration(RecordingController.elapsedMs.value))
                         setViewVisibility(R.id.widget_sub, View.VISIBLE)
-                        setTextViewText(R.id.widget_sub, snippet())
+                        setTextViewText(R.id.widget_sub, snippet(context))
                     } else {
                         setViewVisibility(R.id.widget_duration, View.GONE)
                         setViewVisibility(R.id.widget_sub, View.GONE)
@@ -104,7 +104,7 @@ class RecordingWidgetProvider : AppWidgetProvider() {
             else -> context.getString(R.string.widget_idle_label)
         }
 
-        private fun snippet(): String {
+        private fun snippet(context: Context): String {
             val committed = RecordingController.committed.value.trim()
             val pending = RecordingController.pending.value
             return when {
