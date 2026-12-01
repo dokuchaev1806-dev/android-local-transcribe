@@ -74,6 +74,9 @@
     <string name="action_disconnect">Disconnect</string>
 
     <string name="settings_title">Settings</string>
+    <string name="settings_about">Version %1$s</string>
+    <string name="settings_backlog">Improvements queued: %1$d. File: Download/Запись/доработки.md</string>
+    <string name="settings_tips">Recording and transcription work without a DeepSeek key. To stop Huawei from killing background recording, add the app to protected apps: Settings → Battery → App launch.</string>
 
     <string name="tasks_title">Tasks</string>
     <string name="tasks_channel_name">Task reminders</string>

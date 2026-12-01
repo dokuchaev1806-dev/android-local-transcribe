@@ -80,10 +80,28 @@ object AgentEngine {
 
     private suspend fun watch() {
         var cursor = 0
+        var pendingAt = -1
+        var wasSpeaking = false
+        var ignoreUntil = 0L
         RecordingController.committed.collect { text ->
-            if (text.length < cursor) cursor = 0
-            if (speaker?.speaking == true) {
+            if (text.length < cursor) {
+                cursor = 0
+                pendingAt = -1
+            }
+            val speaking = speaker?.speaking == true
+            if (wasSpeaking && !speaking) ignoreUntil = System.currentTimeMillis() + ECHO_MS
+            wasSpeaking = speaking
+            if (speaking || System.currentTimeMillis() < ignoreUntil) {
                 cursor = text.length
+                pendingAt = -1
+                return@collect
+            }
+            if (pendingAt >= 0) {
+                val rest = text.substring(pendingAt.coerceAtMost(text.length)).trim { it in TRIM }
+                if (rest.length < 3) return@collect
+                cursor = pendingAt + rest.length
+                pendingAt = -1
+                appContext?.let { handle(it, rest) }
                 return@collect
             }
             val lower = text.lowercase()
@@ -94,10 +112,12 @@ object AgentEngine {
             val after = (hit.first + hit.second.length).coerceAtMost(text.length)
             val command = text.substring(after).trim { it in TRIM }
             cursor = after
-            if (command.length < 3) return@collect
+            if (command.length < 3) {
+                pendingAt = after
+                return@collect
+            }
             cursor = after + command.length
-            val context = appContext ?: return@collect
-            handle(context, command)
+            appContext?.let { handle(it, command) }
         }
     }
 
@@ -190,6 +210,7 @@ object AgentEngine {
         SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(java.util.Date(epochMs))
 
     private val TRIM = setOf(' ', ',', '.', '!', '?', ':', ';', '—', '-', '…')
+    private const val ECHO_MS = 2_500L
     private const val FILE = "agent.json"
     private const val MAX_MESSAGES = 100
 }

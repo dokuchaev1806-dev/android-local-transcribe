@@ -75,6 +75,9 @@
     <string name="action_disconnect">Отключить</string>
 
     <string name="settings_title">Настройки</string>
+    <string name="settings_about">Версия %1$s</string>
+    <string name="settings_backlog">Доработок в очереди: %1$d. Файл — Download/Запись/доработки.md</string>
+    <string name="settings_tips">Без ключа DeepSeek работают запись и расшифровка. Чтобы Huawei не убивал фоновую запись, добавьте приложение в защищённые: Настройки → Батарея → Запуск приложений.</string>
 
     <string name="tasks_title">Задачи</string>
     <string name="tasks_channel_name">Напоминания о задачах</string>

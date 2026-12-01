@@ -39,7 +39,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import dev.mtib.localtranscribe.BuildConfig
 import dev.mtib.localtranscribe.R
+import dev.mtib.localtranscribe.core.agent.BacklogStore
 import dev.mtib.localtranscribe.core.notion.NotionKeyStore
 import dev.mtib.localtranscribe.core.notion.NotionSync
 import dev.mtib.localtranscribe.phone.ui.IconBadge
@@ -77,12 +79,28 @@ fun SettingsScreen(context: Context, onBack: () -> Unit) {
             AnalysisKeyCard(context)
             NotionCard(context)
             Panel {
-                Text(
-                    stringResource(R.string.export_note),
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(R.string.settings_about, BuildConfig.VERSION_NAME),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.export_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.settings_backlog, BacklogStore(context).openCount()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.settings_tips),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
