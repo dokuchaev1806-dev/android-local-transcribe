@@ -38,8 +38,13 @@ Output: `app/build/outputs/apk/`.
 ```
 core/
   RecordingController   singleton: orchestrates capture -> engine -> WAV -> persistence; exposes
-                        StateFlows (isRecording, isPreparing, elapsedMs, level, waveform,
-                        committed, partial, lastCompletedId). Auto-stop on max-duration/low-storage.
+                        StateFlows (isRecording, isPreparing, isFinalizing, isRollingOver,
+                        elapsedMs, level, waveform, committed, pending, dayMode, todayTotalMs,
+                        lastCompletedId). Auto-stop on max-duration/low-storage. Day mode
+                        ("весь день") saves the running session every 30 minutes and at local
+                        midnight, then starts the next chunk immediately, so one day is a chain of
+                        ordinary recordings; the mode is remembered in SharedPreferences so a
+                        START_STICKY restart resumes capture.
   asr/TranscriptionEngine   Parakeet OfflineRecognizer + Silero Vad; decoupled inference coroutine
                             (audio thread only feeds a Channel). Emits committed + live partial text.
   asr/ModelInstaller    extracts bundled model assets to filesDir on first run (mmap-friendly).
@@ -53,7 +58,9 @@ phone/
   Screens.kt            RecordingList / ActiveRecording (waveform + live transcript) / Detail
                         (playback + scrubber + share/delete).
   RecordingService      foreground service (mic) hosting capture; notification with Stop action +
-                        live status; partial wakelock.
+                         live status; partial wakelock renewed in 10-minute slices. START_STICKY
+                         while in day mode, with the day-mode flag in SharedPreferences so a
+                         process kill resumes capture instead of silently ending the day.
   ui/                   Theme, Waveform canvas, time formatting.
 ```
 

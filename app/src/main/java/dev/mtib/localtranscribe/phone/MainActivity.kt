@@ -15,12 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import dev.mtib.localtranscribe.core.RecordingController
 import dev.mtib.localtranscribe.phone.ui.LocalTranscribeTheme
 
 class MainActivity : ComponentActivity() {
@@ -56,33 +58,47 @@ private fun AppNav(openActive: MutableState<Boolean>, startNew: MutableState<Boo
     val nav = rememberNavController()
     val vm: RecordingsViewModel = viewModel()
     val context = LocalContext.current
+    var startDayMode by remember { mutableStateOf(false) }
 
-    fun beginRecording() {
-        RecordingService.start(context)
-        nav.navigate("active")
+    fun beginRecording(dayMode: Boolean) {
+        RecordingService.start(context, dayMode)
+        if (!dayMode) nav.navigate("active")
     }
 
     val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
-        if (result[Manifest.permission.RECORD_AUDIO] == true) beginRecording()
+        if (result[Manifest.permission.RECORD_AUDIO] == true) beginRecording(startDayMode)
+        startDayMode = false
     }
 
+    fun requestMicrophonePermission() {
+        val perms = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
+        permissionLauncher.launch(perms)
+    }
+
+    fun hasMicrophonePermission(): Boolean = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.RECORD_AUDIO,
+    ) == PackageManager.PERMISSION_GRANTED
+
     fun onNewRecording() {
-        val hasMic = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.RECORD_AUDIO,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (hasMic) {
-            beginRecording()
-        } else {
-            val perms = buildList {
-                add(Manifest.permission.RECORD_AUDIO)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    add(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            }.toTypedArray()
-            permissionLauncher.launch(perms)
+        startDayMode = false
+        if (hasMicrophonePermission()) beginRecording(false) else requestMicrophonePermission()
+    }
+
+    fun onToggleDayMode(enabled: Boolean) {
+        RecordingController.setDayMode(context, enabled)
+        if (!enabled) {
+            RecordingService.stop(context)
+            return
         }
+        startDayMode = true
+        if (hasMicrophonePermission()) beginRecording(true) else requestMicrophonePermission()
     }
 
     // Notification tap (EXTRA_OPEN_ACTIVE) routes to the active recording screen.
@@ -115,6 +131,7 @@ private fun AppNav(openActive: MutableState<Boolean>, startNew: MutableState<Boo
                 onNew = { onNewRecording() },
                 onOpen = { id -> nav.navigate("detail/$id") },
                 onOpenActive = { nav.navigate("active") },
+                onToggleDayMode = { onToggleDayMode(it) },
             )
         }
         composable("active") {

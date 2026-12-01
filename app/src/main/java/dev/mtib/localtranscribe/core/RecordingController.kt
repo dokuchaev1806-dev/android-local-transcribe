@@ -17,11 +17,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dev.mtib.localtranscribe.core.audio.WavWriter
+import java.util.Calendar
 import kotlin.math.abs
 
 /**
  * Single source of truth for an in-progress recording. Fed an [AudioSource], it drives the
  * [TranscriptionEngine], writes the WAV, exposes live UI state, and persists the finished session.
+ *
+ * In day mode ([dayMode]) capture never stops on its own: every [CHUNK_MS], and at midnight, the
+ * running session is saved and a fresh one starts immediately, so one day is a chain of ordinary
+ * recordings the rest of the app already knows how to list, play and analyze.
  */
 object RecordingController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -30,10 +35,12 @@ object RecordingController {
     private var repository: RecordingRepository? = null
     private var appContext: Context? = null
     private var audioSource: AudioSource? = null
+    private var sourceFactory: (() -> AudioSource)? = null
     private var wavWriter: WavWriter? = null
     private var currentId: String? = null
     private var startedAt: Long = 0L
     private var ticker: Job? = null
+    private var dayBaseMs: Long = 0L
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
@@ -44,6 +51,17 @@ object RecordingController {
     /** True from stop() until the session is fully written, so the UI can keep it visible. */
     private val _isFinalizing = MutableStateFlow(false)
     val isFinalizing: StateFlow<Boolean> = _isFinalizing.asStateFlow()
+
+    /** True while day mode saves the finished chunk and opens the next one; the UI stays "active". */
+    private val _isRollingOver = MutableStateFlow(false)
+    val isRollingOver: StateFlow<Boolean> = _isRollingOver.asStateFlow()
+
+    private val _dayMode = MutableStateFlow(false)
+    val dayMode: StateFlow<Boolean> = _dayMode.asStateFlow()
+
+    /** Recorded time today (saved chunks plus the one in progress), for the notification and UI. */
+    private val _todayTotalMs = MutableStateFlow(0L)
+    val todayTotalMs: StateFlow<Long> = _todayTotalMs.asStateFlow()
 
     private val _elapsedMs = MutableStateFlow(0L)
     val elapsedMs: StateFlow<Long> = _elapsedMs.asStateFlow()
@@ -70,15 +88,37 @@ object RecordingController {
         engine.ensureLoaded(context.applicationContext)
     }
 
+    /** Day mode survives a process kill only as a flag the restarted service reads back. */
+    fun storedDayMode(context: Context): Boolean =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DAY_MODE, false)
+
+    /** Turns day mode on or off and remembers it across restarts; it takes effect on the next start. */
+    fun setDayMode(context: Context, enabled: Boolean) {
+        _dayMode.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_DAY_MODE, enabled).apply()
+    }
+
     @Synchronized
-    fun start(context: Context, source: AudioSource, origin: String) {
+    fun start(context: Context, source: () -> AudioSource, origin: String) {
+        if (_isRollingOver.value) return
+        startInternal(context, source, origin)
+    }
+
+    @Synchronized
+    private fun startInternal(context: Context, source: () -> AudioSource, origin: String) {
         if (_isRecording.value || _isPreparing.value) return
         _isPreparing.value = true
         val app = context.applicationContext
         appContext = app
         engine.ensureLoaded(app)
         this.origin = origin
+        sourceFactory = source
         val repo = repository ?: RecordingRepository(app).also { repository = it }
+
+        dayBaseMs = if (_dayMode.value) repo.totalDurationSince(startOfToday()) else 0L
+        _todayTotalMs.value = dayBaseMs
 
         val now = System.currentTimeMillis()
         val id = repo.newId(now)
@@ -91,17 +131,25 @@ object RecordingController {
         _elapsedMs.value = 0L
 
         engine.begin(scope)
-        audioSource = source
+        val audio = source()
+        audioSource = audio
         _isRecording.value = true
         _isPreparing.value = false
-        source.start(::onAudio)
+        audio.start(::onAudio)
 
         ticker = scope.launch {
             var sinceStorageCheck = 0
             while (_isRecording.value) {
-                val elapsed = System.currentTimeMillis() - startedAt
+                val nowMs = System.currentTimeMillis()
+                val elapsed = nowMs - startedAt
                 _elapsedMs.value = elapsed
-                if (elapsed >= MAX_DURATION_MS) {
+                if (_dayMode.value) {
+                    _todayTotalMs.value = dayBaseMs + elapsed
+                    if (elapsed >= CHUNK_MS || !sameDay(startedAt, nowMs)) {
+                        launchRollover()
+                        break
+                    }
+                } else if (elapsed >= MAX_DURATION_MS) {
                     launchStop()
                     break
                 }
@@ -184,6 +232,9 @@ object RecordingController {
     private const val MAX_DURATION_MS = 6L * 60 * 60 * 1000
     private const val MIN_FREE_BYTES = 200L * 1024 * 1024
 
+    /** Day mode saves a chunk this often so a crash or a killed process loses at most one chunk. */
+    private const val CHUNK_MS = 30L * 60 * 1000
+
     private var origin: String = "phone"
 
     fun launchStop(onDone: (String?) -> Unit = {}) {
@@ -192,4 +243,43 @@ object RecordingController {
             onDone(id)
         }
     }
+
+    /**
+     * Saves the current chunk and starts the next one without a gap in the foreground service.
+     * Skipped if the user stopped the recording first, so a stop always wins over a rollover.
+     */
+    private fun launchRollover() {
+        if (_isRollingOver.value) return
+        _isRollingOver.value = true
+        scope.launch {
+            try {
+                stop()
+                val ctx = appContext
+                val factory = sourceFactory
+                if (_dayMode.value && ctx != null && factory != null) {
+                    startInternal(ctx, factory, origin)
+                    if (!_dayMode.value) stop()
+                }
+            } finally {
+                _isRollingOver.value = false
+            }
+        }
+    }
+
+    private fun sameDay(a: Long, b: Long): Boolean {
+        val left = Calendar.getInstance().apply { timeInMillis = a }
+        val right = Calendar.getInstance().apply { timeInMillis = b }
+        return left.get(Calendar.YEAR) == right.get(Calendar.YEAR) &&
+            left.get(Calendar.DAY_OF_YEAR) == right.get(Calendar.DAY_OF_YEAR)
+    }
+
+    private fun startOfToday(): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    private const val PREFS = "recording_prefs"
+    private const val KEY_DAY_MODE = "day_mode"
 }

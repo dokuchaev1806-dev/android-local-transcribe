@@ -65,7 +65,7 @@ class RecordingWidgetProvider : AppWidgetProvider() {
 
         private fun buildViews(context: Context, id: Int): RemoteViews {
             val style = getStyle(context, id)
-            val recording = RecordingController.isRecording.value
+            val recording = RecordingController.isRecording.value || RecordingController.isRollingOver.value
             val iconRes = if (recording) R.drawable.ic_widget_stop else R.drawable.ic_shortcut_mic
 
             return if (style == STYLE_ICON) {

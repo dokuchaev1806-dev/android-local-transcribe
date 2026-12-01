@@ -36,6 +36,11 @@ class RecordingRepository(context: Context) {
             .mapNotNull { get(it.name) }
             .sortedByDescending { it.meta.createdAt }
 
+    /** Total recorded time of sessions that started at or after [sinceMs]; used for "today". */
+    fun totalDurationSince(sinceMs: Long): Long = list()
+        .filter { it.meta.createdAt >= sinceMs }
+        .sumOf { it.meta.durationMs }
+
     fun delete(id: String) {
         sessionDir(id).deleteRecursively()
     }

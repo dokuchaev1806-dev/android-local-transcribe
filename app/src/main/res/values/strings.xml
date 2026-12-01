@@ -31,7 +31,12 @@
     <string name="state_loading_model">Загружаю модель…</string>
     <string name="state_finalizing">Сохраняю…</string>
     <string name="state_recording">Идёт запись</string>
+    <string name="state_recording_day">Запись — весь день</string>
     <string name="state_listening">Слушаю…</string>
+
+    <string name="day_mode_title">Весь день</string>
+    <string name="day_mode_subtitle">Непрерывная запись: каждые 30 минут — новый фрагмент, в полночь — новый день</string>
+    <string name="day_total">За сегодня: %1$s</string>
 
     <string name="empty_state">Пока ни одной записи.\nНажмите «Новая запись», чтобы начать.</string>
     <string name="no_speech">(речь не распознана)</string>

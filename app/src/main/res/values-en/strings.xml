@@ -30,7 +30,12 @@
     <string name="state_loading_model">Loading model…</string>
     <string name="state_finalizing">Finalizing…</string>
     <string name="state_recording">Recording</string>
+    <string name="state_recording_day">Recording — all day</string>
     <string name="state_listening">Listening…</string>
+
+    <string name="day_mode_title">All day</string>
+    <string name="day_mode_subtitle">Continuous recording: a new chunk every 30 minutes, a new day at midnight</string>
+    <string name="day_total">Today: %1$s</string>
 
     <string name="empty_state">No recordings yet.\nTap “New recording” to start.</string>
     <string name="no_speech">(no speech detected)</string>

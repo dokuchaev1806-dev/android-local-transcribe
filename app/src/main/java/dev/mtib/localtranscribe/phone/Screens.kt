@@ -43,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,6 +70,7 @@ import dev.mtib.localtranscribe.core.export.ShareHelper
 import dev.mtib.localtranscribe.core.session.RecordingSession
 import dev.mtib.localtranscribe.phone.ui.Waveform
 import dev.mtib.localtranscribe.phone.ui.formatDuration
+import dev.mtib.localtranscribe.phone.ui.formatDurationHms
 import dev.mtib.localtranscribe.phone.ui.formatTimestamp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -81,6 +83,7 @@ fun RecordingListScreen(
     onNew: () -> Unit,
     onOpen: (String) -> Unit,
     onOpenActive: () -> Unit,
+    onToggleDayMode: (Boolean) -> Unit,
 ) {
     // Refresh on entry and again the instant a new session is saved (so it appears immediately).
     val lastCompleted by RecordingController.lastCompletedId.collectAsState()
@@ -90,7 +93,10 @@ fun RecordingListScreen(
     val recording by RecordingController.isRecording.collectAsState()
     val preparing by RecordingController.isPreparing.collectAsState()
     val finalizing by RecordingController.isFinalizing.collectAsState()
+    val rollingOver by RecordingController.isRollingOver.collectAsState()
+    val dayMode by RecordingController.dayMode.collectAsState()
     val active = recording || preparing || finalizing
+    val dayActive = dayMode && (active || rollingOver)
     val elapsed by RecordingController.elapsedMs.collectAsState()
     val committed by RecordingController.committed.collectAsState()
     val pending by RecordingController.pending.collectAsState()
@@ -106,28 +112,78 @@ fun RecordingListScreen(
             }
         },
     ) { padding ->
-        if (!active && sessions.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            DayModeRow(
+                checked = dayActive,
+                enabled = dayActive || !active,
+                onToggle = onToggleDayMode,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            )
+            if (!active && sessions.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.empty_state),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (active) {
+                        item(key = "ongoing") {
+                            OngoingCard(
+                                preparing = preparing,
+                                finalizing = finalizing,
+                                elapsedMs = elapsed,
+                                committed = committed,
+                                pending = pending,
+                                dayMode = dayActive,
+                                onClick = onOpenActive,
+                            )
+                        }
+                    }
+                    items(sessions, key = { it.id }) { session ->
+                        RecordingCard(session) { onOpen(session.id) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayModeRow(
+    checked: Boolean,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        border = BorderStroke(
+            1.dp,
+            if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+        ),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.day_mode_title), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    stringResource(R.string.empty_state),
+                    stringResource(R.string.day_mode_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (active) {
-                    item(key = "ongoing") {
-                        OngoingCard(preparing, finalizing, elapsed, committed, pending, onOpenActive)
-                    }
-                }
-                items(sessions, key = { it.id }) { session ->
-                    RecordingCard(session) { onOpen(session.id) }
-                }
-            }
+            Spacer(Modifier.size(12.dp))
+            Switch(checked = checked, onCheckedChange = onToggle, enabled = enabled)
         }
     }
 }
@@ -139,11 +195,13 @@ private fun OngoingCard(
     elapsedMs: Long,
     committed: String,
     pending: Boolean,
+    dayMode: Boolean,
     onClick: () -> Unit,
 ) {
     val label = when {
         preparing -> stringResource(R.string.state_loading_model)
         finalizing -> stringResource(R.string.state_finalizing)
+        dayMode -> stringResource(R.string.state_recording_day)
         else -> stringResource(R.string.state_recording)
     }
     val base = committed.trim()
@@ -252,6 +310,9 @@ fun ActiveRecordingScreen(onStopped: () -> Unit) {
     val isRecording by RecordingController.isRecording.collectAsState()
     val isPreparing by RecordingController.isPreparing.collectAsState()
     val isFinalizing by RecordingController.isFinalizing.collectAsState()
+    val rollingOver by RecordingController.isRollingOver.collectAsState()
+    val dayMode by RecordingController.dayMode.collectAsState()
+    val todayTotal by RecordingController.todayTotalMs.collectAsState()
     val elapsed by RecordingController.elapsedMs.collectAsState()
     val waveform by RecordingController.waveform.collectAsState()
     val committed by RecordingController.committed.collectAsState()
@@ -259,7 +320,7 @@ fun ActiveRecordingScreen(onStopped: () -> Unit) {
 
     // Leave this screen only once the session is fully done (recorded, finalized, and saved),
     // so a stopping session stays visible (as "Finalizing…") instead of vanishing.
-    val active = isRecording || isPreparing || isFinalizing
+    val active = isRecording || isPreparing || isFinalizing || rollingOver
     var wasActive by remember { mutableStateOf(false) }
     LaunchedEffect(active) {
         if (active) wasActive = true
@@ -282,6 +343,13 @@ fun ActiveRecordingScreen(onStopped: () -> Unit) {
             fontSize = 44.sp,
             color = MaterialTheme.colorScheme.onBackground,
         )
+        if (dayMode) {
+            Text(
+                stringResource(R.string.day_total, formatDurationHms(todayTotal)),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Waveform(levels = waveform, modifier = Modifier.fillMaxWidth().height(96.dp))
         Spacer(Modifier.height(16.dp))

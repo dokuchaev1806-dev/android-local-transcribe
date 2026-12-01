@@ -23,3 +23,12 @@ fun formatDuration(ms: Long): String {
     val seconds = totalSeconds % 60
     return "%d:%02d".format(minutes, seconds)
 }
+
+/** "H:MM:SS" for the whole-day total, where a minute count alone becomes unreadable. */
+fun formatDurationHms(ms: Long): String {
+    val totalSeconds = ms / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return "%d:%02d:%02d".format(hours, minutes, seconds)
+}

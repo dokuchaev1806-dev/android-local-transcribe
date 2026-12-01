@@ -16,8 +16,10 @@ import dev.mtib.localtranscribe.R
 import dev.mtib.localtranscribe.core.RecordingController
 import dev.mtib.localtranscribe.core.audio.PhoneAudioSource
 import dev.mtib.localtranscribe.phone.ui.formatDuration
+import dev.mtib.localtranscribe.phone.ui.formatDurationHms
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -26,33 +28,53 @@ import kotlinx.coroutines.launch
 /**
  * Hosts microphone recording as a foreground service so capture survives screen-off or another app
  * (e.g. a projected car UI) taking over. The notification shows live status and a Stop action so a
- * recording can be monitored and stopped without returning to the app.
+ * recording can be monitored and stopped without returning to the app. In day mode the service keeps
+ * itself alive across chunk rollovers and restarts capture if the system kills the process.
  */
 class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wakeLockUntil = 0L
+    private var statusLoop: Job? = null
+    private var finishing = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_START -> startRecording()
+        if (intent == null) {
+            if (RecordingController.storedDayMode(this)) startRecording(true) else finishService()
+        } else when (intent.action) {
+            ACTION_START -> startRecording(intent.getBooleanExtra(EXTRA_DAY_MODE, false))
             ACTION_STOP -> stopRecording()
         }
-        return START_NOT_STICKY
+        return if (RecordingController.dayMode.value) START_STICKY else START_NOT_STICKY
     }
 
-    private fun startRecording() {
+    private fun startRecording(dayMode: Boolean) {
+        if (dayMode) RecordingController.setDayMode(this, true)
         startForegroundCompat(buildNotification(getString(R.string.state_starting)))
         acquireWakeLock()
         scope.launch {
-            RecordingController.start(this@RecordingService, PhoneAudioSource(applicationContext), "phone")
+            RecordingController.start(this@RecordingService, { PhoneAudioSource(applicationContext) }, "phone")
         }
-        scope.launch {
+        if (statusLoop?.isActive == true) return
+        statusLoop = scope.launch {
             val manager = getSystemService(NotificationManager::class.java)
+            var idleTicks = 0
             while (true) {
+                acquireWakeLock()
                 manager.notify(NOTIF_ID, buildNotification(statusText()))
                 RecordingWidgetProvider.update(this@RecordingService)
+                val idle = !RecordingController.isRecording.value &&
+                    !RecordingController.isPreparing.value &&
+                    !RecordingController.isFinalizing.value &&
+                    !RecordingController.isRollingOver.value
+                idleTicks = if (idle) idleTicks + 1 else 0
+                if (RecordingController.dayMode.value && idleTicks >= 3) {
+                    RecordingController.setDayMode(this@RecordingService, false)
+                    finishService()
+                    break
+                }
                 delay(1000)
             }
         }
@@ -68,16 +90,24 @@ class RecordingService : Service() {
             pending -> getString(R.string.state_listening)
             else -> "…"
         }
-        return "$elapsed  •  $snippet"
+        val line = "$elapsed  •  $snippet"
+        if (!RecordingController.dayMode.value) return line
+        val total = formatDurationHms(RecordingController.todayTotalMs.value)
+        return getString(R.string.day_total, total) + "\n" + line
     }
 
     private fun stopRecording() {
-        RecordingController.launchStop {
-            releaseWakeLock()
-            RecordingWidgetProvider.update(this)
-            stopForegroundCompat()
-            stopSelf()
-        }
+        RecordingController.setDayMode(this, false)
+        RecordingController.launchStop { finishService() }
+    }
+
+    private fun finishService() {
+        if (finishing) return
+        finishing = true
+        releaseWakeLock()
+        RecordingWidgetProvider.update(this)
+        stopForegroundCompat()
+        stopSelf()
     }
 
     private fun buildNotification(text: String): Notification {
@@ -94,7 +124,12 @@ class RecordingService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, LocalTranscribeApp.RECORDING_CHANNEL_ID)
-            .setContentTitle(getString(R.string.state_recording))
+            .setContentTitle(
+                getString(
+                    if (RecordingController.dayMode.value) R.string.state_recording_day
+                    else R.string.state_recording,
+                ),
+            )
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -105,13 +140,18 @@ class RecordingService : Service() {
             .build()
     }
 
+    /** Holds and renews the partial wakelock in [WAKE_LOCK_MS] slices so a whole day stays awake. */
     private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
+        val now = System.currentTimeMillis()
+        if (wakeLock?.isHeld == true && now < wakeLockUntil - WAKE_LOCK_RENEW_BEFORE_MS) return
         val pm = getSystemService(PowerManager::class.java)
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LocalTranscribe::recording").apply {
-            setReferenceCounted(false)
-            acquire(MAX_WAKELOCK_MS)
-        }
+        val lock = wakeLock ?: pm
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LocalTranscribe::recording")
+            .apply { setReferenceCounted(false) }
+            .also { wakeLock = it }
+        if (lock.isHeld) lock.release()
+        lock.acquire(WAKE_LOCK_MS)
+        wakeLockUntil = now + WAKE_LOCK_MS
     }
 
     private fun releaseWakeLock() {
@@ -143,13 +183,17 @@ class RecordingService : Service() {
 
     companion object {
         private const val NOTIF_ID = 1
-        private const val MAX_WAKELOCK_MS = 6L * 60 * 60 * 1000
+        private const val WAKE_LOCK_MS = 10L * 60 * 1000
+        private const val WAKE_LOCK_RENEW_BEFORE_MS = 60L * 1000
         const val ACTION_START = "dev.mtib.localtranscribe.START"
         const val ACTION_STOP = "dev.mtib.localtranscribe.STOP"
+        const val EXTRA_DAY_MODE = "day_mode"
 
-        fun start(context: Context) {
+        fun start(context: Context, dayMode: Boolean = false) {
             context.startForegroundService(
-                Intent(context, RecordingService::class.java).setAction(ACTION_START),
+                Intent(context, RecordingService::class.java)
+                    .setAction(ACTION_START)
+                    .putExtra(EXTRA_DAY_MODE, dayMode),
             )
         }
 
