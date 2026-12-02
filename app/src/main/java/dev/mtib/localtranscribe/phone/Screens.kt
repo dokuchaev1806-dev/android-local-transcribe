@@ -90,6 +90,7 @@ import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 import dev.mtib.localtranscribe.core.analysis.AnalysisStore
 import dev.mtib.localtranscribe.core.export.ShareHelper
 import dev.mtib.localtranscribe.core.session.RecordingSession
+import dev.mtib.localtranscribe.core.session.SegmentMark
 import dev.mtib.localtranscribe.core.tasks.TaskEntry
 import dev.mtib.localtranscribe.phone.ui.DayGroup
 import dev.mtib.localtranscribe.phone.ui.IconBadge
@@ -736,9 +737,11 @@ fun RecordingDetailScreen(
     LaunchedEffect(id) { session = vm.repository.get(id) }
 
     var analysis by remember { mutableStateOf<Analysis?>(null) }
+    var segments by remember { mutableStateOf<List<SegmentMark>>(emptyList()) }
     val lastAnalyzed by AnalysisQueue.lastAnalyzedId.collectAsState()
     LaunchedEffect(id, lastAnalyzed) {
         analysis = withContext(Dispatchers.IO) { AnalysisStore(context).get(id)?.analysis }
+        segments = withContext(Dispatchers.IO) { vm.repository.getSegments(id) }
     }
 
     val player = remember { MediaPlayer() }
@@ -938,6 +941,28 @@ fun RecordingDetailScreen(
                                     TextButton(onClick = { editing = false }) {
                                         Text(stringResource(R.string.action_cancel))
                                     }
+                                }
+                            }
+                        } else if (segments.isNotEmpty()) {
+                            Column(Modifier.padding(vertical = 8.dp)) {
+                                segments.forEach { mark ->
+                                    Text(
+                                        mark.text,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                if (!hasAudio) return@clickable
+                                                runCatching {
+                                                    player.seekTo(mark.startMs.toInt())
+                                                    player.start()
+                                                    playing = true
+                                                }
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                                        fontSize = 16.sp,
+                                        lineHeight = 24.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
                                 }
                             }
                         } else {

@@ -13,6 +13,7 @@ class RecordingRepository(context: Context) {
     fun sessionDir(id: String): File = File(root, id).apply { mkdirs() }
     fun audioFile(id: String): File = File(sessionDir(id), "audio.wav")
     fun transcriptFile(id: String): File = File(sessionDir(id), "transcript.txt")
+    private fun segmentsFile(id: String): File = File(sessionDir(id), "segments.json")
     private fun metaFile(id: String): File = File(sessionDir(id), "meta.json")
 
     fun newId(now: Long): String = "rec-$now"
@@ -72,6 +73,21 @@ class RecordingRepository(context: Context) {
         }
         prefs.edit().putLong(KEY_LAST_PRUNE, now).apply()
         return removed
+    }
+
+    fun saveSegments(id: String, segments: List<SegmentMark>) {
+        if (segments.isEmpty()) return
+        val serializer = kotlinx.serialization.builtins.ListSerializer(SegmentMark.serializer())
+        segmentsFile(id).writeText(json.encodeToString(serializer, segments))
+    }
+
+    fun getSegments(id: String): List<SegmentMark> {
+        val file = segmentsFile(id)
+        if (!file.exists()) return emptyList()
+        return runCatching {
+            val serializer = kotlinx.serialization.builtins.ListSerializer(SegmentMark.serializer())
+            json.decodeFromString(serializer, file.readText())
+        }.getOrDefault(emptyList())
     }
 
     /** Replaces a recording's transcript after a manual fix. */

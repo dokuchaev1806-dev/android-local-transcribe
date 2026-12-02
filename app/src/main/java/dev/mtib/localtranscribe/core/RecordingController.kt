@@ -5,6 +5,7 @@ import android.os.StatFs
 import dev.mtib.localtranscribe.core.asr.TranscriptionEngine
 import dev.mtib.localtranscribe.core.audio.AudioSource
 import dev.mtib.localtranscribe.core.session.RecordingMeta
+import dev.mtib.localtranscribe.core.session.SegmentMark
 import dev.mtib.localtranscribe.core.session.RecordingRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,8 @@ object RecordingController {
     private val preroll = ArrayDeque<ShortArray>()
     private var tailLeft = 0
     private var wasSpeaking = false
+    private val writtenBlocks = mutableListOf<LongArray>()
+    private var writtenSamples = 0L
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
@@ -132,6 +135,8 @@ object RecordingController {
         preroll.clear()
         tailLeft = 0
         wasSpeaking = false
+        writtenBlocks.clear()
+        writtenSamples = 0L
         // Pre-fill with a quiet history so bars scroll in from the right instead of growing in count.
         _waveform.value = quietWaveform()
         _level.value = 0f
@@ -201,17 +206,36 @@ object RecordingController {
             when {
                 speaking -> {
                     if (!wasSpeaking) flushPreroll(writer)
-                    writer.write(samples, count)
+                    writeBlock(writer, samples, count)
                     tailLeft = TAIL_SAMPLES
                 }
                 tailLeft > 0 -> {
-                    writer.write(samples, count)
+                    writeBlock(writer, samples, count)
                     tailLeft -= count
                 }
                 else -> rememberPreroll(samples, count)
             }
         }
         wasSpeaking = speaking
+    }
+
+    /** Writes a block and remembers which captured samples it holds, so phrases can be located. */
+    private fun writeBlock(writer: WavWriter, samples: ShortArray, count: Int) {
+        val fedStart = engine.fedSamples
+        writer.write(samples, count)
+        writtenBlocks.add(longArrayOf(fedStart, fedStart + count, writtenSamples))
+        writtenSamples += count
+    }
+
+    /** Position in the written file (ms) of a captured sample, or null when it wasn't kept. */
+    private fun wavMs(fedSample: Long): Long? {
+        val block = writtenBlocks.firstOrNull { fedSample >= it[0] && fedSample < it[1] }
+        val wavSample = if (block != null) {
+            block[2] + (fedSample - block[0])
+        } else {
+            writtenBlocks.firstOrNull { it[0] >= fedSample }?.get(2) ?: return null
+        }
+        return wavSample * 1000 / TranscriptionEngine.SAMPLE_RATE
     }
 
     private fun rememberPreroll(samples: ShortArray, count: Int) {
@@ -223,6 +247,7 @@ object RecordingController {
         while (preroll.isNotEmpty()) {
             val block = preroll.removeFirst()
             writer.write(block, block.size)
+            writtenSamples += block.size
         }
     }
 
@@ -245,6 +270,11 @@ object RecordingController {
             val id = currentId ?: return null
             val repo = repository ?: return null
             val transcript = engine.committed.value.trim()
+            val marks = engine.segments().mapNotNull { seg ->
+                val start = wavMs(seg.startSample) ?: return@mapNotNull null
+                val end = wavMs(seg.endSample) ?: (start + 1000)
+                SegmentMark(text = seg.text, startMs = start, endMs = end)
+            }
             repo.save(
                 RecordingMeta(
                     id = id,
@@ -255,6 +285,7 @@ object RecordingController {
                 ),
                 transcript,
             )
+            repo.saveSegments(id, marks)
             currentId = null
             _lastCompletedId.value = id
             if (AppVisibility.visible) appContext?.let { AnalysisQueue.start(it) }

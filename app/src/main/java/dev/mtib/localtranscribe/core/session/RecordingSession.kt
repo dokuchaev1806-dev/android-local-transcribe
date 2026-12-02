@@ -13,6 +13,14 @@ data class RecordingMeta(
     val audioDeleted: Boolean = false,
 )
 
+/** One decoded phrase with its place in the audio file, so the text can seek the player. */
+@Serializable
+data class SegmentMark(
+    val text: String,
+    val startMs: Long,
+    val endMs: Long,
+)
+
 /** A recording on disk: metadata plus the (lazily loaded) transcript text. */
 data class RecordingSession(
     val meta: RecordingMeta,

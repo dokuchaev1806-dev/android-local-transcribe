@@ -41,6 +41,18 @@ class TranscriptionEngine {
     var speechActive: Boolean = false
         private set
 
+    /** A decoded phrase and where it sat in the captured stream, in samples. */
+    data class SpeechSegment(val text: String, val startSample: Long, val endSample: Long)
+
+    private val segmentLog = java.util.Collections.synchronizedList(mutableListOf<SpeechSegment>())
+
+    /** Samples handed to the engine since [begin]; the audio thread is the only writer. */
+    @Volatile
+    var fedSamples: Long = 0L
+        private set
+
+    fun segments(): List<SpeechSegment> = synchronized(segmentLog) { segmentLog.toList() }
+
     private var channel: Channel<FloatArray>? = null
     private var job: Job? = null
 
@@ -92,6 +104,8 @@ class TranscriptionEngine {
         v.clear()
         _committed.value = ""
         _pending.value = false
+        synchronized(segmentLog) { segmentLog.clear() }
+        fedSamples = 0L
         val ch = Channel<FloatArray>(capacity = Channel.UNLIMITED)
         channel = ch
         job = scope.launch(Dispatchers.Default) { consume(ch) }
@@ -99,6 +113,7 @@ class TranscriptionEngine {
 
     /** Feeds 16 kHz mono float samples [-1, 1]. Safe to call from the audio thread. */
     fun submit(samples: FloatArray) {
+        fedSamples += samples.size
         channel?.trySend(samples)
     }
 
@@ -152,6 +167,14 @@ class TranscriptionEngine {
             if (text.isNotEmpty()) {
                 val current = _committed.value
                 _committed.value = if (current.isEmpty()) text else "$current $text"
+                val end = fedSamples
+                segmentLog.add(
+                    SpeechSegment(
+                        text = text,
+                        startSample = (end - segment.samples.size).coerceAtLeast(0L),
+                        endSample = end,
+                    ),
+                )
             }
         }
     }
