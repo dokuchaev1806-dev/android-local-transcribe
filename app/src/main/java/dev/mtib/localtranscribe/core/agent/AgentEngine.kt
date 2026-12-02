@@ -105,6 +105,7 @@ object AgentEngine {
                 pendingAt = -1
                 return@collect
             }
+            val lower = text.lowercase()
             if (WAKE_WORDS.any { lower.contains(it) }) {
                 Diag.log("jarvis.asr", text.takeLast(160))
             }
@@ -116,7 +117,6 @@ object AgentEngine {
                 appContext?.let { handle(it, rest) }
                 return@collect
             }
-            val lower = text.lowercase()
             val hit = WAKE_WORDS
                 .mapNotNull { word -> lower.indexOf(word, cursor).takeIf { it >= 0 }?.let { it to word } }
                 .minByOrNull { it.first }
