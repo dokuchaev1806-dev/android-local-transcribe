@@ -63,7 +63,7 @@ class TranscriptionEngine {
     fun ensureLoaded(context: Context) {
         if (recognizer != null) return
         val m = ModelInstaller.ensureInstalled(context)
-        val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+        val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
         recognizer = OfflineRecognizer(
             config = OfflineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
@@ -86,10 +86,10 @@ class TranscriptionEngine {
                 sileroVadModelConfig = SileroVadModelConfig(
                     model = m.vad,
                     threshold = 0.5f,
-                    minSilenceDuration = 0.25f,
-                    minSpeechDuration = 0.25f,
+                    minSilenceDuration = 0.5f,
+                    minSpeechDuration = 0.3f,
                     windowSize = WINDOW_SIZE,
-                    maxSpeechDuration = 5.0f,
+                    maxSpeechDuration = 15.0f,
                 ),
                 sampleRate = SAMPLE_RATE,
                 numThreads = 1,
