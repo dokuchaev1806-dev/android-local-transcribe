@@ -36,5 +36,8 @@ object Diag {
 
     fun shareFile(): File? = logFile?.takeIf { it.exists() }
 
+    /** Whole log as text, for the copy published next to the exported notes. */
+    fun text(): String = logFile?.let { runCatching { it.readText() }.getOrNull() }.orEmpty()
+
     private fun stamp(): String = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())
 }

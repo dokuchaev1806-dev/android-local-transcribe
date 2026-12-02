@@ -48,7 +48,7 @@
     <string name="no_audio">no audio</string>
     <string name="audio_removed">Audio was deleted to save space. The transcript is kept.</string>
     <string name="storage_note">Audio on the phone: %1$s\nAudio is kept for 7 days, transcripts forever.</string>
-    <string name="export_note">Notes, memory and transcripts are exported to Download/Запись.</string>
+    <string name="export_note">Notes, memory, tasks, transcripts and the log live in Documents/Запись.</string>
     <string name="size_mb">%1$d MB</string>
     <string name="size_gb">%1$.1f GB</string>
     <string name="share_chooser">Share recording</string>

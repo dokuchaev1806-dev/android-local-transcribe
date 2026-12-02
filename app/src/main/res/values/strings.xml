@@ -49,7 +49,7 @@
     <string name="no_audio">без аудио</string>
     <string name="audio_removed">Аудио удалено, чтобы не занимать место. Расшифровка сохранена.</string>
     <string name="storage_note">Аудио на телефоне: %1$s\nАудио хранится 7 дней, расшифровка — всегда.</string>
-    <string name="export_note">Разборы, память и расшифровки выгружаются в Download/Запись.</string>
+    <string name="export_note">Разборы, память, задачи, расшифровки и журнал лежат в Документах/Запись.</string>
     <string name="size_mb">%1$d МБ</string>
     <string name="size_gb">%1$.1f ГБ</string>
     <string name="share_chooser">Поделиться записью</string>

@@ -27,7 +27,7 @@ import java.util.Locale
  *  - `index.json`        machine-readable index of days and chunks
  */
 object ExportWriter {
-    const val FOLDER = "Download/Запись"
+    const val FOLDER = DownloadPublisher.PRIMARY_FOLDER
     private const val RELATIVE_DIR = "$FOLDER/"
     private const val TRANSCRIPT_DIR = "$FOLDER/расшифровки/"
     private const val MAX_DAYS = 60
@@ -45,6 +45,7 @@ object ExportWriter {
         val memory = MemoryStore(app)
 
         DownloadPublisher.write(app, "memory.md", "text/markdown", memory.render())
+        DownloadPublisher.write(app, "лог.txt", "text/plain", dev.mtib.localtranscribe.core.Diag.text())
         DownloadPublisher.write(app, "задачи.md", "text/markdown", TaskStore(app).render())
         DownloadPublisher.write(app, "доработки.md", "text/markdown", BacklogStore(app).render())
 
