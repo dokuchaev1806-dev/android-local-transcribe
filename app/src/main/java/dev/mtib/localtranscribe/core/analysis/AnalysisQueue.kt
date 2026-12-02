@@ -1,6 +1,7 @@
 package dev.mtib.localtranscribe.core.analysis
 
 import android.content.Context
+import dev.mtib.localtranscribe.core.Diag
 import dev.mtib.localtranscribe.core.export.ExportWriter
 import dev.mtib.localtranscribe.core.memory.MemoryStore
 import dev.mtib.localtranscribe.core.notion.NotionSync
@@ -100,10 +101,12 @@ object AnalysisQueue {
                 taskStore.sync()
                 taskStore.applyCompletions(analysis.completed)
                 NotionSync.push(ctx)
+                Diag.log("ai.ok", "id=${session.id} topics=${analysis.topics.size} tasks=${analysis.tasks.size}")
                 analyzed++
                 done++
                 _lastAnalyzedId.value = session.id
             } catch (e: DeepSeekClient.Failure) {
+                Diag.log("ai.fail", "id=${session.id} ${e.message}")
                 store.recordFailure(session.id, store.get(session.id), e.message ?: "Ошибка разбора")
                 if (!e.retryable) {
                     publish(ctx, analyzed)

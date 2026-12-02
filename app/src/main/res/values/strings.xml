@@ -77,6 +77,10 @@
     <string name="action_connect">Подключить</string>
     <string name="action_disconnect">Отключить</string>
 
+    <string name="diag_title">Журнал приложения</string>
+    <string name="diag_empty">Пока пусто</string>
+    <string name="diag_size">%1$d КБ</string>
+    <string name="diag_share">Поделиться</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_about">Версия %1$s</string>
     <string name="settings_backlog">Доработок в очереди: %1$d. Файл — Download/Запись/доработки.md</string>
@@ -135,6 +139,7 @@
     <string name="agent_listening">Джарвис слушает</string>
     <string name="agent_off">Джарвис не слушает</string>
     <string name="agent_hint">Скажите «Джарвис, что я обещал Ане» — ответ придёт голосом. Можно и написать.</string>
+    <string name="agent_heard">Слышу: %1$s</string>
     <string name="agent_start">Слушать</string>
     <string name="agent_stop">Стоп</string>
     <string name="agent_input">Написать Джарвису</string>

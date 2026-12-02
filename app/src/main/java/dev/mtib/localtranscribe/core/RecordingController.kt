@@ -142,6 +142,7 @@ object RecordingController {
         _level.value = 0f
         _elapsedMs.value = 0L
 
+        Diag.log("rec.start", "id=$id")
         engine.begin(scope)
         val audio = source()
         audioSource = audio
@@ -286,6 +287,11 @@ object RecordingController {
                 transcript,
             )
             repo.saveSegments(id, marks)
+            Diag.log(
+                "rec.stop",
+                "id=$id dur=${durationMs}ms text=${transcript.length} segs=${marks.size} audio=${repo.audioFile(id).length()}B",
+            )
+            if (transcript.isBlank()) Diag.log("rec.empty", "id=$id audio=${repo.audioFile(id).length()}B")
             currentId = null
             _lastCompletedId.value = id
             if (AppVisibility.visible) appContext?.let { AnalysisQueue.start(it) }

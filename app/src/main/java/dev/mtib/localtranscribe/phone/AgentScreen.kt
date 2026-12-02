@@ -57,6 +57,7 @@ import dev.mtib.localtranscribe.phone.ui.formatTimestamp
 fun AgentScreen(context: Context, onOpenSearch: () -> Unit, onBack: () -> Unit) {
     val messages by AgentEngine.messages.collectAsState()
     val busy by AgentEngine.busy.collectAsState()
+    val heard by RecordingController.committed.collectAsState()
     val dayMode by RecordingController.dayMode.collectAsState()
     val recording by RecordingController.isRecording.collectAsState()
     val preparing by RecordingController.isPreparing.collectAsState()
@@ -139,7 +140,11 @@ fun AgentScreen(context: Context, onOpenSearch: () -> Unit, onBack: () -> Unit) 
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            stringResource(R.string.agent_hint),
+                            if (listening && heard.isNotBlank()) {
+                                stringResource(R.string.agent_heard, heard.takeLast(60))
+                            } else {
+                                stringResource(R.string.agent_hint)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

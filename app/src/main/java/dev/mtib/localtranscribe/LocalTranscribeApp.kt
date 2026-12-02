@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import dev.mtib.localtranscribe.core.Diag
 import dev.mtib.localtranscribe.core.agent.AgentEngine
 import dev.mtib.localtranscribe.core.export.ExportWriter
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,7 @@ class LocalTranscribeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Diag.init(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 RECORDING_CHANNEL_ID,

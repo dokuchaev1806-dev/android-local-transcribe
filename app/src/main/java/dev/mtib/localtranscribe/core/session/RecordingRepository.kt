@@ -96,6 +96,7 @@ class RecordingRepository(context: Context) {
     }
 
     fun delete(id: String) {
+        dev.mtib.localtranscribe.core.Diag.log("rec.delete", id)
         sessionDir(id).deleteRecursively()
     }
 

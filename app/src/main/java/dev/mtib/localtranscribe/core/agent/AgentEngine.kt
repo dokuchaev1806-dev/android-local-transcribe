@@ -1,6 +1,7 @@
 package dev.mtib.localtranscribe.core.agent
 
 import android.content.Context
+import dev.mtib.localtranscribe.core.Diag
 import dev.mtib.localtranscribe.core.RecordingController
 import dev.mtib.localtranscribe.core.analysis.ApiKeyStore
 import dev.mtib.localtranscribe.core.analysis.DeepSeekClient
@@ -38,7 +39,7 @@ data class AgentMessage(
  * No extra speech model and no extra microphone: the day-mode pipeline is the ears.
  */
 object AgentEngine {
-    val WAKE_WORDS = listOf("джарвис", "джарвиз", "джервис", "jarvis")
+    val WAKE_WORDS = listOf("джарвис", "джарвиз", "джарвисс", "джервис", "жарвис", "жарвиз", "jarvis")
     const val PUBLIC_NAME = "Джарвис"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -103,6 +104,9 @@ object AgentEngine {
                 cursor = text.length
                 pendingAt = -1
                 return@collect
+            }
+            if (WAKE_WORDS.any { lower.contains(it) }) {
+                Diag.log("jarvis.asr", text.takeLast(160))
             }
             if (pendingAt >= 0) {
                 val rest = text.substring(pendingAt.coerceAtMost(text.length)).trim { it in TRIM }
@@ -176,6 +180,7 @@ object AgentEngine {
                 }
             }
 
+            Diag.log("jarvis.reply", answer.take(120))
             append(context, AgentMessage(role = "assistant", text = answer, at = System.currentTimeMillis()))
             speaker?.speak(answer)
         } catch (e: Exception) {

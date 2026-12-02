@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.mtib.localtranscribe.BuildConfig
 import dev.mtib.localtranscribe.R
+import dev.mtib.localtranscribe.core.Diag
 import dev.mtib.localtranscribe.core.agent.BacklogStore
 import dev.mtib.localtranscribe.core.agent.TtsSettings
 import dev.mtib.localtranscribe.core.notion.NotionKeyStore
@@ -81,6 +83,7 @@ fun SettingsScreen(context: Context, onBack: () -> Unit) {
             AnalysisKeyCard(context)
             VoiceCard(context)
             NotionCard(context)
+            DiagnosticsCard(context)
             Panel {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -104,6 +107,46 @@ fun SettingsScreen(context: Context, onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsCard(context: Context) {
+    val file = Diag.shareFile()
+    Panel {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBadge(icon = Icons.Filled.BugReport, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.diag_title), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (file == null || file.length() == 0L) {
+                        stringResource(R.string.diag_empty)
+                    } else {
+                        stringResource(R.string.diag_size, file.length() / 1024)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (file != null) {
+                TextButton(onClick = {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        context, context.packageName + ".fileprovider", file,
+                    )
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.diag_title)))
+                }) { Text(stringResource(R.string.diag_share)) }
             }
         }
     }
