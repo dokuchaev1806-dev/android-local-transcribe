@@ -32,6 +32,8 @@ object ExportWriter {
     private const val TRANSCRIPT_DIR = "$FOLDER/расшифровки/"
     private const val MAX_DAYS = 60
     private const val MARKER = "exported.txt"
+    private const val ALT_SOURCE = "transcript-alt.txt"
+    private const val ALT_MARKER = "alt-exported.txt"
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
@@ -61,6 +63,7 @@ object ExportWriter {
         }
         for (session in sessions) {
             appendTranscript(app, repository, session)
+            appendAlt(app, repository, session)
         }
         DownloadPublisher.write(app, "index.json", "application/json", renderIndex(groups, analyses))
     }
@@ -121,6 +124,22 @@ object ExportWriter {
         text.appendLine()
         text.appendLine()
         DownloadPublisher.appendLine(context, "${dateKey(session.meta.createdAt)}.txt", text.toString(), mime = "text/plain", folder = TRANSCRIPT_DIR)
+        marker.writeText(folder)
+    }
+
+    /** Both recognitions side by side, so the two engines can be compared on real recordings. */
+    private fun appendAlt(context: Context, repository: RecordingRepository, session: RecordingSession) {
+        val source = File(repository.sessionDir(session.id), ALT_SOURCE)
+        if (!source.exists() || source.length() == 0L) return
+        val folder = DownloadPublisher.currentFolder()
+        val marker = File(repository.sessionDir(session.id), ALT_MARKER)
+        if (marker.exists() && marker.readText().trim() == folder) return
+        val text = StringBuilder()
+        text.appendLine("## ${clock(session.meta.createdAt)} — ${span(session.meta.durationMs)} (${session.id})")
+        text.appendLine(source.readText().trim())
+        text.appendLine()
+        text.appendLine()
+        DownloadPublisher.appendLine(context, "${dateKey(session.meta.createdAt)}.alt.txt", text.toString(), mime = "text/plain", folder = TRANSCRIPT_DIR)
         marker.writeText(folder)
     }
 

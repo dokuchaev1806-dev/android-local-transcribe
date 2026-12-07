@@ -8,6 +8,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import dev.mtib.localtranscribe.core.Diag
 
 /**
  * Turns one recording's transcript into structured notes with DeepSeek's chat completions API.
@@ -52,8 +53,9 @@ object DeepSeekClient {
             .getOrElse { throw Failure("Не удалось прочитать ответ DeepSeek", retryable = true) }
         val content = parsed.choices.firstOrNull()?.message?.content
             ?: throw Failure("DeepSeek вернул пустой ответ", retryable = true)
-        val analysis = runCatching { json.decodeFromString(Analysis.serializer(), stripFences(content)) }
-            .getOrElse { throw Failure("DeepSeek вернул не JSON разбора", retryable = true) }
+        val analysis = parseAnalysis(content)
+            ?: analyzeCompact(apiKey, model, text, endpoint)
+            ?: throw Failure("DeepSeek вернул не JSON разбора", retryable = true)
         return analysis.copy(model = model, analyzedAt = System.currentTimeMillis())
     }
 
@@ -139,6 +141,100 @@ object DeepSeekClient {
         else -> "DeepSeek ответил $code: " + body.take(200)
     }
 
+    /**
+     * The model sometimes wraps JSON in prose or gets cut off by the token limit. Take the object
+     * between the first "{" and the last "}", and when even that is broken, close the open brackets.
+     */
+    private fun parseAnalysis(content: String): Analysis? {
+        val text = stripFences(content)
+        val start = text.indexOf('{')
+        if (start < 0) return null
+        val end = text.lastIndexOf('}')
+        val candidates = buildList {
+            if (end > start) add(text.substring(start, end + 1))
+            add(text.substring(start))
+            add(balanceJson(text.substring(start)))
+        }
+        for (candidate in candidates) {
+            runCatching { json.decodeFromString(Analysis.serializer(), candidate) }.getOrNull()?.let { return it }
+        }
+        return null
+    }
+
+    /** Drops the half-written tail and closes whatever brackets are still open. */
+    private fun balanceJson(text: String): String {
+        val out = StringBuilder()
+        var depth = 0
+        var inString = false
+        var escaped = false
+        var lastSafe = 0
+        for (ch in text) {
+            if (inString) {
+                out.append(ch)
+                when {
+                    escaped -> escaped = false
+                    ch == '\\' -> escaped = true
+                    ch == '"' -> inString = false
+                }
+                continue
+            }
+            when (ch) {
+                '"' -> { inString = true; out.append(ch) }
+                '{', '[' -> { depth++; out.append(ch) }
+                '}', ']' -> {
+                    depth--
+                    out.append(ch)
+                    if (depth == 0) lastSafe = out.length
+                }
+                ',' -> out.append(ch)
+                else -> out.append(ch)
+            }
+            if (depth == 1 && ch == ',') lastSafe = out.length - 1
+        }
+        val head = if (lastSafe > 0) out.substring(0, lastSafe) else out.toString()
+        val trimmed = head.trimEnd().trimEnd(',')
+        val open = StringBuilder()
+        var d = 0
+        var str = false
+        var esc = false
+        for (ch in trimmed) {
+            if (str) {
+                when {
+                    esc -> esc = false
+                    ch == '\\' -> esc = true
+                    ch == '"' -> str = false
+                }
+                continue
+            }
+            when (ch) {
+                '"' -> str = true
+                '{', '[' -> d++
+                '}', ']' -> d--
+            }
+        }
+        if (str) open.append('"')
+        repeat(d.coerceAtLeast(0)) { open.append('}') }
+        return trimmed + open
+    }
+
+    /** Last resort: a short summary-only answer always fits, so the recording is never left empty. */
+    private fun analyzeCompact(apiKey: String, model: String, transcript: String, endpoint: String): Analysis? =
+        runCatching {
+            val request = ChatRequest(
+                model = model,
+                messages = listOf(
+                    Message(role = "system", content = COMPACT_PROMPT),
+                    Message(role = "user", content = transcript.take(COMPACT_CHARS)),
+                ),
+                response_format = ResponseFormat(type = "json_object"),
+                max_tokens = 1500,
+            )
+            val raw = post(apiKey, json.encodeToString(ChatRequest.serializer(), request), endpoint)
+            val content = json.decodeFromString(ChatResponse.serializer(), raw).choices.firstOrNull()?.message?.content
+                ?: return@runCatching null
+            parseAnalysis(content)?.also { Diag.log("ai.compact", "model=$model") }
+        }.getOrNull()
+
     private fun stripFences(content: String): String {
         val text = content.trim()
         if (!text.startsWith("```")) return text
@@ -191,6 +287,11 @@ object DeepSeekClient {
         return rules + knownBlock + tasksBlock + "\n\nРасшифровка:\n" + transcript
     }
 
+    private const val COMPACT_CHARS = 20_000
+    private const val COMPACT_PROMPT =
+        "Сожми транскрипт разговора. Ответ — только JSON без пояснений: " +
+            "{\"summary\":\"2-4 предложения по-русски\",\"important\":[\"до 5 пунктов\"],\"topics\":[\"до 5 тем\"]}"
+
     private const val SYSTEM_PROMPT =
         "Ты разбираешь расшифровку разговора на русском языке. Отвечай строго одним JSON-объектом " +
             "без пояснений и без markdown."
@@ -208,6 +309,7 @@ object DeepSeekClient {
         val messages: List<Message>,
         val temperature: Double = 0.2,
         val response_format: ResponseFormat? = null,
+        val max_tokens: Int = 8000,
     )
 
     @Serializable
