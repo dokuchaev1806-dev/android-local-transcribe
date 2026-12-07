@@ -90,6 +90,10 @@ class RecordingRepository(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    fun saveAltTranscript(id: String, text: String) {
+        File(sessionDir(id), "transcript-alt.txt").writeText(text)
+    }
+
     /** Replaces a recording's transcript after a manual fix. */
     fun updateTranscript(id: String, text: String) {
         transcriptFile(id).writeText(text)

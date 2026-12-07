@@ -6,7 +6,8 @@ import java.io.File
 
 /** Reads and writes recordings/<id>/analysis.json; absence of the file means "not analyzed yet". */
 class AnalysisStore(context: Context) {
-    private val root = File(context.filesDir, "recordings")
+    private val appContext = context.applicationContext
+    private val root = File(appContext.filesDir, "recordings")
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
     private fun file(id: String): File = File(File(root, id), "analysis.json")
@@ -26,6 +27,15 @@ class AnalysisStore(context: Context) {
     /** Drops the analysis so the next queue run re-reads the (edited) transcript. */
     fun remove(id: String) {
         file(id).delete()
+    }
+
+    /** Forgets failed attempts so the next run tries those recordings again. */
+    fun clearFailures() {
+        val dir = File(appContext.filesDir, "recordings")
+        dir.listFiles()?.forEach { session ->
+            val record = get(session.name) ?: return@forEach
+            if (record.analysis == null) file(session.name).delete()
+        }
     }
 
     fun recordSuccess(id: String, analysis: Analysis) =

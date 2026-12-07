@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import dev.mtib.localtranscribe.BuildConfig
 import dev.mtib.localtranscribe.R
 import dev.mtib.localtranscribe.core.Diag
+import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
+import dev.mtib.localtranscribe.core.analysis.AnalysisStore
 import dev.mtib.localtranscribe.core.agent.BacklogStore
 import dev.mtib.localtranscribe.core.agent.TtsSettings
 import dev.mtib.localtranscribe.core.notion.NotionKeyStore
@@ -135,6 +137,10 @@ private fun DiagnosticsCard(context: Context) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            TextButton(onClick = {
+                AnalysisStore(context).clearFailures()
+                AnalysisQueue.start(context)
+            }) { Text(stringResource(R.string.diag_run_all)) }
             if (file != null) {
                 TextButton(onClick = {
                     val uri = androidx.core.content.FileProvider.getUriForFile(

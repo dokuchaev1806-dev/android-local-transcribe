@@ -35,6 +35,20 @@ for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
 done
 dl "$HF/test_wavs/en.wav" "$PARAKEET/test_wavs/en.wav"
 
+echo "==> Vosk Russian model (~45 MB, second opinion for Parakeet)"
+VOSK="$ROOT/app/src/main/assets/models/vosk"
+mkdir -p "$VOSK"
+if [ ! -s "$VOSK/am/final.mdl" ]; then
+  echo "    downloading vosk-model-small-ru-0.22"
+  curl -fsSL -o /tmp/vosk-ru.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+  rm -rf /tmp/vosk-ru && mkdir -p /tmp/vosk-ru
+  unzip -q /tmp/vosk-ru.zip -d /tmp/vosk-ru
+  cp -R /tmp/vosk-ru/vosk-model-small-ru-0.22/. "$VOSK/"
+  rm -rf /tmp/vosk-ru /tmp/vosk-ru.zip
+else
+  echo "    (cached) vosk model"
+fi
+
 echo "==> Silero VAD"
 dl "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx" \
    "$VAD/silero_vad.onnx"

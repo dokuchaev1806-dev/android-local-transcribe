@@ -113,14 +113,15 @@ object ExportWriter {
     private fun appendTranscript(context: Context, repository: RecordingRepository, session: RecordingSession) {
         if (session.transcript.isBlank()) return
         val marker = File(repository.sessionDir(session.id), MARKER)
-        if (marker.exists()) return
+        val folder = DownloadPublisher.currentFolder()
+        if (marker.exists() && marker.readText().trim() == folder) return
         val text = StringBuilder()
         text.appendLine("## ${clock(session.meta.createdAt)} — ${span(session.meta.durationMs)}")
         text.appendLine(session.transcript.trim())
         text.appendLine()
         text.appendLine()
         DownloadPublisher.appendLine(context, "${dateKey(session.meta.createdAt)}.txt", text.toString(), mime = "text/plain", folder = TRANSCRIPT_DIR)
-        marker.writeText(System.currentTimeMillis().toString())
+        marker.writeText(folder)
     }
 
     private fun renderIndex(

@@ -79,6 +79,7 @@
     <string name="diag_title">App log</string>
     <string name="diag_empty">Empty so far</string>
     <string name="diag_size">%1$d KB</string>
+    <string name="diag_run_all">Analyze all</string>
     <string name="diag_share">Share</string>
     <string name="settings_title">Settings</string>
     <string name="settings_about">Version %1$s</string>

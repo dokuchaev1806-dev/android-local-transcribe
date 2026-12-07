@@ -287,11 +287,30 @@ object RecordingController {
                 transcript,
             )
             repo.saveSegments(id, marks)
+            val alt = engine.altSegments()
+            if (alt.isNotEmpty()) {
+                repo.saveAltTranscript(
+                    id,
+                    alt.joinToString("\n\n") {
+                        "parakeet: ${it.parakeet}\nvosk: ${it.vosk}\nchosen: ${it.chosen}"
+                    },
+                )
+            }
             Diag.log(
                 "rec.stop",
                 "id=$id dur=${durationMs}ms text=${transcript.length} segs=${marks.size} audio=${repo.audioFile(id).length()}B",
             )
-            if (transcript.isBlank()) Diag.log("rec.empty", "id=$id audio=${repo.audioFile(id).length()}B")
+            if (transcript.isBlank()) {
+                Diag.log("rec.empty", "id=$id audio=${repo.audioFile(id).length()}B")
+                val audioBytes = repo.audioFile(id).length()
+                if (audioBytes < MIN_KEEP_BYTES) {
+                    repo.delete(id)
+                    Diag.log("rec.dropped", "id=$id audio=${audioBytes}B")
+                    currentId = null
+                    _lastCompletedId.value = null
+                    return null
+                }
+            }
             currentId = null
             _lastCompletedId.value = id
             if (AppVisibility.visible) appContext?.let { AnalysisQueue.start(it) }
@@ -320,6 +339,9 @@ object RecordingController {
     /** Speech-only audio: half a second of pre-roll so the first syllable isn't clipped. */
     private const val PREROLL_BLOCKS = 5
     private const val TAIL_SAMPLES = 6_400
+
+    /** A chunk with no text and less audio than this is noise, not a recording. */
+    private const val MIN_KEEP_BYTES = 160_000L
 
     private var origin: String = "phone"
 

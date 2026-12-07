@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 class TranscriptionEngine {
     private var recognizer: OfflineRecognizer? = null
     private var vad: Vad? = null
+    private val vosk = VoskEngine()
 
     private val _committed = MutableStateFlow("")
     val committed: StateFlow<String> = _committed.asStateFlow()
@@ -52,6 +53,13 @@ class TranscriptionEngine {
         private set
 
     fun segments(): List<SpeechSegment> = synchronized(segmentLog) { segmentLog.toList() }
+
+    /** Both recognitions of one phrase, kept for comparison: who heard what. */
+    data class AltSegment(val parakeet: String, val vosk: String, val chosen: String)
+
+    private val altLog = java.util.Collections.synchronizedList(mutableListOf<AltSegment>())
+
+    fun altSegments(): List<AltSegment> = synchronized(altLog) { altLog.toList() }
 
     private var channel: Channel<FloatArray>? = null
     private var job: Job? = null
@@ -81,6 +89,7 @@ class TranscriptionEngine {
                 decodingMethod = "greedy_search",
             ),
         )
+        runCatching { vosk.ensureLoaded(context) }
         vad = Vad(
             config = VadModelConfig(
                 sileroVadModelConfig = SileroVadModelConfig(
@@ -105,6 +114,7 @@ class TranscriptionEngine {
         _committed.value = ""
         _pending.value = false
         synchronized(segmentLog) { segmentLog.clear() }
+        synchronized(altLog) { altLog.clear() }
         fedSamples = 0L
         val ch = Channel<FloatArray>(capacity = Channel.UNLIMITED)
         channel = ch
@@ -163,7 +173,12 @@ class TranscriptionEngine {
         while (!v.empty()) {
             val segment = v.front()
             v.pop()
-            val text = decode(segment.samples).trim()
+            val parakeet = decode(segment.samples).trim()
+            val voskText = runCatching { vosk.transcribe(segment.samples) }.getOrDefault("").trim()
+            val text = pickText(parakeet, voskText)
+            if (parakeet.isNotEmpty() || voskText.isNotEmpty()) {
+                altLog.add(AltSegment(parakeet, voskText, text))
+            }
             if (text.isNotEmpty()) {
                 val current = _committed.value
                 _committed.value = if (current.isEmpty()) text else "$current $text"
@@ -177,6 +192,24 @@ class TranscriptionEngine {
                 )
             }
         }
+    }
+
+    /**
+     * Parakeet is multilingual and drifts into English on noisy Russian speech; Vosk is Russian-only.
+     * When the primary answer is largely Latin and the alternative is not, the alternative wins.
+     */
+    private fun pickText(primary: String, alternative: String): String {
+        if (primary.isBlank()) return alternative
+        if (alternative.isBlank()) return primary
+        val primaryLatin = latinShare(primary)
+        val alternativeLatin = latinShare(alternative)
+        return if (primaryLatin > 0.25 && alternativeLatin < primaryLatin) alternative else primary
+    }
+
+    private fun latinShare(text: String): Double {
+        val words = text.split(NON_LETTER).filter { it.length > 1 }
+        if (words.isEmpty()) return 0.0
+        return words.count { word -> word.all { it.code < 128 } }.toDouble() / words.size
     }
 
     /** One-shot decode of a whole clip (16 kHz mono). Used by tests and any batch path. */
@@ -196,6 +229,7 @@ class TranscriptionEngine {
     }
 
     fun release() {
+        vosk.release()
         recognizer?.release()
         vad?.release()
         recognizer = null
@@ -205,5 +239,6 @@ class TranscriptionEngine {
     companion object {
         const val SAMPLE_RATE = 16000
         const val WINDOW_SIZE = 512
+        private val NON_LETTER = Regex("[^\\p{L}]+")
     }
 }
