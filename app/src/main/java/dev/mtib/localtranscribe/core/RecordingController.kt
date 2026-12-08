@@ -313,7 +313,7 @@ object RecordingController {
             }
             currentId = null
             _lastCompletedId.value = id
-            if (AppVisibility.visible) appContext?.let { AnalysisQueue.start(it) }
+            if (AppVisibility.visible) appContext?.let { dev.mtib.localtranscribe.core.post.TranscriptionQueue.start(it) }
             return id
         } finally {
             _isFinalizing.value = false

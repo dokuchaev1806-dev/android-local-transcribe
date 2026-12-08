@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 class TranscriptionEngine {
     private var recognizer: OfflineRecognizer? = null
     private var vad: Vad? = null
+    private var vadModelPath: String = ""
     private val vosk = VoskEngine()
     private val labeler = dev.mtib.localtranscribe.core.diarize.SpeakerLabeler()
     private var clusters = dev.mtib.localtranscribe.core.diarize.SpeakerClusters()
@@ -98,20 +99,8 @@ class TranscriptionEngine {
             "asr.init",
             "parakeet=ok vosk=${vosk.isLoaded} speaker=${labeler.isReady()} provider=${BuildConfig.ASR_PROVIDER}",
         )
-        vad = Vad(
-            config = VadModelConfig(
-                sileroVadModelConfig = SileroVadModelConfig(
-                    model = m.vad,
-                    threshold = 0.5f,
-                    minSilenceDuration = 0.5f,
-                    minSpeechDuration = 0.3f,
-                    windowSize = WINDOW_SIZE,
-                    maxSpeechDuration = 15.0f,
-                ),
-                sampleRate = SAMPLE_RATE,
-                numThreads = 1,
-            ),
-        )
+        vadModelPath = m.vad
+        vad = buildVad(m.vad)
     }
 
     /** Starts a fresh transcription session; launches the inference consumer on [scope]. */
@@ -247,6 +236,75 @@ class TranscriptionEngine {
         if (words.isEmpty()) return 0.0
         return words.count { word -> word.all { it.code < 128 } }.toDouble() / words.size
     }
+
+    /** One phrase of a finished recording: both recognitions, the pick, and who said it. */
+    data class BatchSegment(
+        val startSample: Long,
+        val endSample: Long,
+        val speaker: String?,
+        val parakeet: String,
+        val vosk: String,
+        val chosen: String,
+    )
+
+    /**
+     * Decodes a finished recording in one pass: the VAD finds the phrases and both recognisers read
+     * each of them. Runs off the audio thread, so the recording itself is untouched.
+     */
+    fun transcribeBatch(samples: FloatArray): List<BatchSegment> {
+        if (samples.isEmpty() || recognizer == null) return emptyList()
+        if (vadModelPath.isEmpty()) return emptyList()
+        clusters = dev.mtib.localtranscribe.core.diarize.SpeakerClusters()
+        val local = buildVad(vadModelPath)
+        val out = mutableListOf<BatchSegment>()
+        var fed = 0L
+
+        fun drain() {
+            while (!local.empty()) {
+                val segment = local.front()
+                local.pop()
+                val end = fed
+                val start = (end - segment.samples.size).coerceAtLeast(0)
+                val parakeet = decode(segment.samples).trim()
+                val voskText = runCatching { vosk.transcribe(segment.samples) }.getOrDefault("").trim()
+                val chosen = pickText(parakeet, voskText)
+                val speaker = runCatching {
+                    labeler.embedding(segment.samples)?.let { clusters.assign(it) }
+                }.getOrNull()
+                if (chosen.isNotEmpty()) {
+                    out.add(BatchSegment(start, end, speaker, parakeet, voskText, chosen))
+                }
+            }
+        }
+
+        var offset = 0
+        while (offset < samples.size) {
+            val count = minOf(WINDOW_SIZE, samples.size - offset)
+            local.acceptWaveform(samples.copyOfRange(offset, offset + count))
+            fed += count
+            offset += count
+            drain()
+        }
+        local.flush()
+        drain()
+        local.release()
+        return out
+    }
+
+    private fun buildVad(modelPath: String): Vad = Vad(
+        config = VadModelConfig(
+            sileroVadModelConfig = SileroVadModelConfig(
+                model = modelPath,
+                threshold = 0.5f,
+                minSilenceDuration = 0.5f,
+                minSpeechDuration = 0.3f,
+                windowSize = WINDOW_SIZE,
+                maxSpeechDuration = 15.0f,
+            ),
+            sampleRate = SAMPLE_RATE,
+            numThreads = 1,
+        ),
+    )
 
     /** One-shot decode of a whole clip (16 kHz mono). Used by tests and any batch path. */
     fun transcribeSamples(samples: FloatArray): String = decode(samples)

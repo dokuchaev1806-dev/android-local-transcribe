@@ -128,6 +128,8 @@ fun RecordingListScreen(
     LaunchedEffect(lastCompleted) { vm.refresh() }
     val lastAnalyzed by AnalysisQueue.lastAnalyzedId.collectAsState()
     LaunchedEffect(lastAnalyzed) { if (lastAnalyzed != null) vm.refresh() }
+    val postWorking by dev.mtib.localtranscribe.core.post.TranscriptionQueue.working.collectAsState()
+    LaunchedEffect(postWorking) { if (postWorking == null) vm.refresh() }
     val sessions by vm.sessions.collectAsState()
     val notes by vm.notes.collectAsState()
     val tasks by vm.tasks.collectAsState()

@@ -117,14 +117,15 @@ object ExportWriter {
         if (session.transcript.isBlank()) return
         val marker = File(repository.sessionDir(session.id), MARKER)
         val folder = DownloadPublisher.currentFolder()
-        if (marker.exists() && marker.readText().trim() == folder) return
+        val key = "$folder|${session.transcript.length}|${session.transcript.hashCode()}"
+        if (marker.exists() && marker.readText().trim() == key) return
         val text = StringBuilder()
         text.appendLine("## ${clock(session.meta.createdAt)} — ${span(session.meta.durationMs)}")
         text.appendLine(session.transcript.trim())
         text.appendLine()
         text.appendLine()
         DownloadPublisher.appendLine(context, "${dateKey(session.meta.createdAt)}.txt", text.toString(), mime = "text/plain", folder = TRANSCRIPT_DIR)
-        marker.writeText(folder)
+        marker.writeText(key)
     }
 
     /** Both recognitions side by side, so the two engines can be compared on real recordings. */
@@ -133,14 +134,15 @@ object ExportWriter {
         if (!source.exists() || source.length() == 0L) return
         val folder = DownloadPublisher.currentFolder()
         val marker = File(repository.sessionDir(session.id), ALT_MARKER)
-        if (marker.exists() && marker.readText().trim() == folder) return
+        val key = "$folder|${source.length()}"
+        if (marker.exists() && marker.readText().trim() == key) return
         val text = StringBuilder()
         text.appendLine("## ${clock(session.meta.createdAt)} — ${span(session.meta.durationMs)} (${session.id})")
         text.appendLine(source.readText().trim())
         text.appendLine()
         text.appendLine()
         DownloadPublisher.appendLine(context, "${dateKey(session.meta.createdAt)}.alt.txt", text.toString(), mime = "text/plain", folder = TRANSCRIPT_DIR)
-        marker.writeText(folder)
+        marker.writeText(key)
     }
 
     private fun renderIndex(

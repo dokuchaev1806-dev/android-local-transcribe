@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppVisibility.visible = true
+        dev.mtib.localtranscribe.core.post.TranscriptionQueue.start(this)
         AnalysisQueue.start(this)
         Briefing.maybeRun(this)
         WeeklyReview.maybeRun(this)

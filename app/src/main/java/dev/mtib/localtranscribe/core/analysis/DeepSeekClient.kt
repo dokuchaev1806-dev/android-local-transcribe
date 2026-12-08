@@ -82,6 +82,60 @@ object DeepSeekClient {
     }
 
     /** Answers a question over the given transcript fragments, citing them as [1], [2], … */
+    data class MergeItem(val index: Int, val parakeet: String, val vosk: String)
+
+    /**
+     * Two recognisers rarely agree word for word. For the phrases where they differ, the model picks
+     * the reading that is Russian and makes sense, which is cheaper and safer than asking it to
+     * rewrite everything. Returns the final text for the phrases it could settle.
+     */
+    fun mergeLines(
+        apiKey: String,
+        model: String,
+        items: List<MergeItem>,
+        endpoint: String,
+    ): Map<Int, String> {
+        val out = mutableMapOf<Int, String>()
+        for (batch in items.chunked(MERGE_BATCH)) {
+            val payload = buildString {
+                for (item in batch) {
+                    appendLine("${item.index}| parakeet: ${item.parakeet}")
+                    appendLine("${item.index}| vosk: ${item.vosk}")
+                }
+            }
+            val request = ChatRequest(
+                model = model,
+                messages = listOf(
+                    Message(role = "system", content = MERGE_PROMPT),
+                    Message(role = "user", content = payload),
+                ),
+                temperature = 0.1,
+                response_format = ResponseFormat(type = "json_object"),
+                max_tokens = 4000,
+            )
+            val raw = runCatching { post(apiKey, json.encodeToString(ChatRequest.serializer(), request), endpoint) }
+                .getOrNull() ?: continue
+            val content = runCatching {
+                json.decodeFromString(ChatResponse.serializer(), raw).choices.firstOrNull()?.message?.content
+            }.getOrNull() ?: continue
+            val lines = parseLines(content) ?: continue
+            batch.forEachIndexed { position, item ->
+                lines.getOrNull(position)?.trim()?.takeIf { it.isNotEmpty() }?.let { out[item.index] = it }
+            }
+        }
+        return out
+    }
+
+    private fun parseLines(content: String): List<String>? {
+        val text = stripFences(content)
+        val start = text.indexOf('{')
+        val end = text.lastIndexOf('}')
+        if (start < 0 || end <= start) return null
+        return runCatching {
+            json.decodeFromString(LinesResponse.serializer(), text.substring(start, end + 1))
+        }.getOrNull()?.lines
+    }
+
     fun ask(apiKey: String, model: String, question: String, fragments: List<String>, endpoint: String): String {
         val request = ChatRequest(
             model = model,
@@ -287,6 +341,15 @@ object DeepSeekClient {
         return rules + knownBlock + tasksBlock + "\n\nРасшифровка:\n" + transcript
     }
 
+    private const val MERGE_BATCH = 40
+    private const val MERGE_PROMPT =
+        "Ты редактор расшифровки разговора на русском. На вход идут пары вариантов одной фразы: " +
+            "parakeet (может уходить в английский) и vosk (только русский, но грубее). Для каждой пары " +
+            "верни один итоговый текст по-русски: выбери более верный вариант, поправь очевидные ошибки " +
+            "распознавания, расставь знаки препинания. Ничего не добавляй от себя; если оба варианта " +
+            "бессмысленны — пустая строка. Ответ — строго JSON {\"lines\": [\"…\", \"…\"]}, " +
+            "строк ровно столько же, сколько пар, в том же порядке."
+
     private const val COMPACT_CHARS = 20_000
     private const val COMPACT_PROMPT =
         "Сожми транскрипт разговора. Ответ — только JSON без пояснений: " +
@@ -329,3 +392,6 @@ object DeepSeekClient {
     @Serializable
     private data class MessageContent(val content: String? = null)
 }
+
+@Serializable
+private data class LinesResponse(val lines: List<String> = emptyList())
