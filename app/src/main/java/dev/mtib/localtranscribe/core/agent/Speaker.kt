@@ -19,10 +19,6 @@ import java.util.Locale
  * agent ignore its own words when they come back through the microphone.
  */
 class Speaker(private val context: Context) {
-    private companion object {
-        const val MAX_SPEAK_MS = 40_000L
-    }
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -177,5 +173,6 @@ class Speaker(private val context: Context) {
 
     private companion object {
         const val MAX_CHARS = 700
+        const val MAX_SPEAK_MS = 40_000L
     }
 }
