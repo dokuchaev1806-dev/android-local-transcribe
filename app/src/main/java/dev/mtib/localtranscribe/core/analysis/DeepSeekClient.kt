@@ -82,7 +82,12 @@ object DeepSeekClient {
     }
 
     /** Answers a question over the given transcript fragments, citing them as [1], [2], … */
-    data class MergeItem(val index: Int, val parakeet: String, val vosk: String)
+    data class MergeItem(
+        val index: Int,
+        val parakeet: String,
+        val vosk: String,
+        val whisper: String = "",
+    )
 
     /**
      * Two recognisers rarely agree word for word. For the phrases where they differ, the model picks
@@ -101,6 +106,7 @@ object DeepSeekClient {
                 for (item in batch) {
                     appendLine("${item.index}| parakeet: ${item.parakeet}")
                     appendLine("${item.index}| vosk: ${item.vosk}")
+                    if (item.whisper.isNotBlank()) appendLine("${item.index}| whisper: ${item.whisper}")
                 }
             }
             val request = ChatRequest(
@@ -343,10 +349,11 @@ object DeepSeekClient {
 
     private const val MERGE_BATCH = 40
     private const val MERGE_PROMPT =
-        "Ты редактор расшифровки разговора на русском. На вход идут пары вариантов одной фразы: " +
-            "parakeet (может уходить в английский) и vosk (только русский, но грубее). Для каждой пары " +
+        "Ты редактор расшифровки разговора на русском. На вход идут варианты одной фразы от двух-трёх " +
+            "движков: parakeet (может уходить в английский), vosk (только русский, но грубее) и иногда " +
+            "whisper (третий, медленный, но независимый). Для каждого набора строк " +
             "верни один итоговый текст по-русски: выбери более верный вариант, поправь очевидные ошибки " +
-            "распознавания, расставь знаки препинания. Ничего не добавляй от себя; если оба варианта " +
+            "распознавания, расставь знаки препинания. Ничего не добавляй от себя; если все варианты " +
             "бессмысленны — пустая строка. Ответ — строго JSON {\"lines\": [\"…\", \"…\"]}, " +
             "строк ровно столько же, сколько пар, в том же порядке."
 

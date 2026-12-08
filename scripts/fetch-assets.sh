@@ -55,6 +55,28 @@ mkdir -p "$SPEAKER"
 dl "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx" \
    "$SPEAKER/model.onnx"
 
+echo "==> Whisper base, int8 (~200 MB, third opinion on disputed phrases)"
+WHISPER="$ROOT/app/src/main/assets/models/whisper"
+mkdir -p "$WHISPER"
+if [ ! -s "$WHISPER/encoder.int8.onnx" ]; then
+  echo "    downloading sherpa-onnx-whisper-base"
+  curl -fsSL -o /tmp/whisper-base.tar.bz2 \
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2"
+  rm -rf /tmp/whisper-base && mkdir -p /tmp/whisper-base
+  tar -xjf /tmp/whisper-base.tar.bz2 -C /tmp/whisper-base
+  enc=$(find /tmp/whisper-base -name "*encoder.int8.onnx" | head -1)
+  [ -z "$enc" ] && enc=$(find /tmp/whisper-base -name "*encoder.onnx" | head -1)
+  dec=$(find /tmp/whisper-base -name "*decoder.int8.onnx" | head -1)
+  [ -z "$dec" ] && dec=$(find /tmp/whisper-base -name "*decoder.onnx" | head -1)
+  tok=$(find /tmp/whisper-base -name "*tokens.txt" | head -1)
+  cp "$enc" "$WHISPER/encoder.int8.onnx"
+  cp "$dec" "$WHISPER/decoder.int8.onnx"
+  cp "$tok" "$WHISPER/tokens.txt"
+  rm -rf /tmp/whisper-base /tmp/whisper-base.tar.bz2
+else
+  echo "    (cached) whisper model"
+fi
+
 echo "==> Silero VAD"
 dl "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx" \
    "$VAD/silero_vad.onnx"

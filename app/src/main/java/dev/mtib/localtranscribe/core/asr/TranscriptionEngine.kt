@@ -245,6 +245,7 @@ class TranscriptionEngine {
         val parakeet: String,
         val vosk: String,
         val chosen: String,
+        val samples: FloatArray = FloatArray(0),
     )
 
     /**
@@ -272,7 +273,7 @@ class TranscriptionEngine {
                     labeler.embedding(segment.samples)?.let { clusters.assign(it) }
                 }.getOrNull()
                 if (chosen.isNotEmpty()) {
-                    out.add(BatchSegment(start, end, speaker, parakeet, voskText, chosen))
+                    out.add(BatchSegment(start, end, speaker, parakeet, voskText, chosen, segment.samples))
                 }
             }
         }

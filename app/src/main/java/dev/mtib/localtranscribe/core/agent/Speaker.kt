@@ -19,14 +19,32 @@ import java.util.Locale
  * agent ignore its own words when they come back through the microphone.
  */
 class Speaker(private val context: Context) {
+    private companion object {
+        const val MAX_SPEAK_MS = 40_000L
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var player: MediaPlayer? = null
 
     @Volatile
-    var speaking: Boolean = false
-        private set
+    private var speakingFlag: Boolean = false
+
+    @Volatile
+    private var speakingSince: Long = 0L
+
+    /**
+     * A voice that never reports "done" — a killed engine, an interrupted utterance — would leave
+     * the flag set forever and make Jarvis deaf to his own microphone. The flag therefore expires.
+     */
+    val speaking: Boolean
+        get() = speakingFlag && System.currentTimeMillis() - speakingSince < MAX_SPEAK_MS
+
+    private fun setSpeaking(value: Boolean) {
+        speakingFlag = value
+        if (value) speakingSince = System.currentTimeMillis()
+    }
 
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
@@ -39,20 +57,20 @@ class Speaker(private val context: Context) {
             tts?.setOnUtteranceProgressListener(
                 object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
-                        speaking = true
+                        setSpeaking(true)
                     }
 
                     override fun onDone(utteranceId: String?) {
-                        speaking = false
+                        setSpeaking(false)
                     }
 
                     override fun onError(utteranceId: String?, errorCode: Int) {
-                        speaking = false
+                        setSpeaking(false)
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
-                        speaking = false
+                        setSpeaking(false)
                     }
                 },
             )
@@ -72,11 +90,11 @@ class Speaker(private val context: Context) {
     }
 
     private fun speakRemote(text: String, server: String) {
-        speaking = true
+        setSpeaking(true)
         scope.launch {
             val file = runCatching { fetchWav(server, text) }.getOrNull()
             if (file == null) {
-                speaking = false
+                setSpeaking(false)
                 speakLocal(text)
                 return@launch
             }
@@ -108,19 +126,19 @@ class Speaker(private val context: Context) {
     }
 
     private fun play(file: File) {
-        speaking = true
+        setSpeaking(true)
         player?.release()
         val mp = MediaPlayer()
         player = mp
         runCatching {
             mp.setDataSource(file.absolutePath)
             mp.setOnCompletionListener {
-                speaking = false
+                setSpeaking(false)
                 it.release()
                 file.delete()
             }
             mp.setOnErrorListener { p, _, _ ->
-                speaking = false
+                setSpeaking(false)
                 p.release()
                 file.delete()
                 true
@@ -128,7 +146,7 @@ class Speaker(private val context: Context) {
             mp.prepare()
             mp.start()
         }.onFailure {
-            speaking = false
+            setSpeaking(false)
             mp.release()
             file.delete()
         }

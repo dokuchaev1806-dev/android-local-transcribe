@@ -16,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -39,7 +40,11 @@ data class AgentMessage(
  * No extra speech model and no extra microphone: the day-mode pipeline is the ears.
  */
 object AgentEngine {
-    val WAKE_WORDS = listOf("джарвис", "джарвиз", "джарвисс", "джервис", "жарвис", "жарвиз", "jarvis")
+    val WAKE_WORDS = listOf(
+        "джарвис", "джарвиз", "джарвисс", "джарви",
+        "джервис", "джерви", "жарвис", "жарвиз", "жарви",
+        "jarvis", "jarvi",
+    )
     const val PUBLIC_NAME = "Джарвис"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -63,7 +68,20 @@ object AgentEngine {
             speaker = Speaker(app)
         }
         if (watcher?.isActive == true) return
-        watcher = scope.launch { watch() }
+        watcher = scope.launch {
+            // The ears must survive a thrown error: without this, one bad phrase silenced Jarvis
+            // until the app was restarted, which looks exactly like "he doesn't hear me".
+            while (isActive) {
+                try {
+                    watch()
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    Diag.log("jarvis.err", error.message ?: "ошибка")
+                    kotlinx.coroutines.delay(1_500)
+                }
+            }
+        }
     }
 
     /** A typed message takes the same path as a spoken one. */
@@ -92,6 +110,7 @@ object AgentEngine {
         var pendingAt = -1
         var wasSpeaking = false
         var ignoreUntil = 0L
+        var lastSkipLog = 0L
         RecordingController.committed.collect { text ->
             if (text.length < cursor) {
                 cursor = 0
@@ -101,6 +120,11 @@ object AgentEngine {
             if (wasSpeaking && !speaking) ignoreUntil = System.currentTimeMillis() + ECHO_MS
             wasSpeaking = speaking
             if (speaking || System.currentTimeMillis() < ignoreUntil) {
+                val now = System.currentTimeMillis()
+                if (now - lastSkipLog > 30_000) {
+                    lastSkipLog = now
+                    Diag.log("jarvis.skip", "len=${text.length} speaking=$speaking echo=${now < ignoreUntil}")
+                }
                 cursor = text.length
                 pendingAt = -1
                 return@collect

@@ -5,6 +5,7 @@ import dev.mtib.localtranscribe.core.Diag
 import dev.mtib.localtranscribe.core.analysis.ApiKeyStore
 import dev.mtib.localtranscribe.core.analysis.DeepSeekClient
 import dev.mtib.localtranscribe.core.asr.TranscriptionEngine
+import dev.mtib.localtranscribe.core.asr.WhisperEngine
 import dev.mtib.localtranscribe.core.audio.WavReader
 import dev.mtib.localtranscribe.core.session.RecordingRepository
 import dev.mtib.localtranscribe.core.session.RecordingSession
@@ -89,6 +90,21 @@ class PostTranscriber(context: Context) {
         val disputed = segments.filter { it.parakeet.isNotBlank() && it.vosk.isNotBlank() }
             .filter { normalise(it.parakeet) != normalise(it.vosk) }
         if (disputed.isEmpty()) return emptyMap()
+        // A third, independent reading only for the phrases that are already in doubt, so the slow
+        // model pays for the disagreement and not for the whole day.
+        val whisper = WhisperEngine()
+        val third: Map<Int, String> = runCatching {
+            if (!whisper.ensureLoaded(app)) {
+                emptyMap()
+            } else {
+                disputed.mapIndexedNotNull { position, segment ->
+                    val text = whisper.transcribe(segment.samples).trim()
+                    if (text.isEmpty()) null else position to text
+                }.toMap()
+            }
+        }.getOrElse { emptyMap() }
+        runCatching { whisper.release() }
+        Diag.log("post.third", "disputed=${disputed.size} whisper=${third.size}")
         val settled = runCatching {
             DeepSeekClient.mergeLines(
                 apiKey = key,
@@ -98,6 +114,7 @@ class PostTranscriber(context: Context) {
                         index = position,
                         parakeet = segment.parakeet,
                         vosk = segment.vosk,
+                        whisper = third[position] ?: "",
                     )
                 },
                 endpoint = ApiKeyStore.endpoint(app),

@@ -9,7 +9,7 @@ import java.io.File
  * Guarded by a version marker; bump [VERSION] when the bundled models change.
  */
 object ModelInstaller {
-    private const val VERSION = 3
+    private const val VERSION = 4
     private const val ASSET_ROOT = "models"
 
     data class Models(
@@ -20,6 +20,9 @@ object ModelInstaller {
         val vad: String,
         val voskDir: File,
         val speakerModel: String,
+        val whisperEncoder: String,
+        val whisperDecoder: String,
+        val whisperTokens: String,
     )
 
     @Volatile
@@ -46,6 +49,9 @@ object ModelInstaller {
                 vad = File(vad, "silero_vad.onnx").absolutePath,
                 voskDir = File(root, "vosk"),
                 speakerModel = File(root, "speaker/model.onnx").absolutePath,
+                whisperEncoder = File(root, "whisper/encoder.int8.onnx").absolutePath,
+                whisperDecoder = File(root, "whisper/decoder.int8.onnx").absolutePath,
+                whisperTokens = File(root, "whisper/tokens.txt").absolutePath,
             ).also { cached = it }
         }
     }

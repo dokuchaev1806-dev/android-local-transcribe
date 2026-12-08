@@ -20,26 +20,33 @@ object EngineSelfTest {
         val parakeet: String,
         val vosk: String,
         val speaker: String,
+        val whisper: String,
     )
 
     fun run(context: Context): Result {
         val repository = RecordingRepository(context)
         val session = repository.list().firstOrNull()
-            ?: return Result(0, "нет записей", "нет записей", "нет аудио")
+            ?: return Result(0, "нет записей", "нет записей", "нет аудио", "нет аудио")
         val samples = readPcm(repository.audioFile(session.id), MAX_SECONDS)
-        if (samples.isEmpty()) return Result(0, "нет аудио", "нет аудио", "нет аудио")
+        if (samples.isEmpty()) return Result(0, "нет аудио", "нет аудио", "нет аудио", "нет аудио")
         val report = RecordingController.selfTest(context, samples)
             ?: return Result(
                 samples.size / TranscriptionEngine.SAMPLE_RATE,
                 "идёт запись",
                 "идёт запись",
                 "идёт запись",
+                "идёт запись",
             )
+        val whisper = WhisperEngine()
+        val whisperLoaded = runCatching { whisper.ensureLoaded(context) }.getOrDefault(false)
+        val whisperText = if (whisperLoaded) runCatching { whisper.transcribe(samples) }.getOrDefault("") else ""
+        runCatching { whisper.release() }
         val result = Result(
             sampledSeconds = samples.size / TranscriptionEngine.SAMPLE_RATE,
             parakeet = report.parakeet.ifBlank { "пусто" },
             vosk = report.vosk.ifBlank { "пусто" },
             speaker = report.speaker,
+            whisper = if (whisperText.isNotBlank()) whisperText else if (whisperLoaded) "пусто" else "модель не установлена",
         )
         Diag.log(
             "asr.test",

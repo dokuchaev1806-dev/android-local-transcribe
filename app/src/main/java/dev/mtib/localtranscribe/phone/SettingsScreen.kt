@@ -154,7 +154,7 @@ private fun DiagnosticsCard(context: Context) {
                         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             dev.mtib.localtranscribe.core.asr.EngineSelfTest.run(context.applicationContext)
                         }
-                        testResult = "Parakeet: ${result.parakeet}\nVosk: ${result.vosk}\nГолос: ${result.speaker}\n(${result.sampledSeconds} с аудио)"
+                        testResult = "Parakeet: ${result.parakeet}\nVosk: ${result.vosk}\nWhisper: ${result.whisper}\nГолос: ${result.speaker}\n(${result.sampledSeconds} с аудио)"
                         testing = false
                     }
                 },
