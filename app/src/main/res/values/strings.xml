@@ -80,6 +80,8 @@
     <string name="diag_title">Журнал приложения</string>
     <string name="diag_empty">Пока пусто</string>
     <string name="diag_size">%1$d КБ</string>
+    <string name="diag_engine_test">Проверить движки</string>
+    <string name="diag_test_running">Проверяю…</string>
     <string name="diag_run_all">Разобрать всё</string>
     <string name="diag_share">Поделиться</string>
     <string name="settings_title">Настройки</string>

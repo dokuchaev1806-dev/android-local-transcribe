@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +118,9 @@ fun SettingsScreen(context: Context, onBack: () -> Unit) {
 @Composable
 private fun DiagnosticsCard(context: Context) {
     val file = Diag.shareFile()
+    val scope = rememberCoroutineScope()
+    var testResult by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
     Panel {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -141,6 +145,27 @@ private fun DiagnosticsCard(context: Context) {
                 AnalysisStore(context).clearFailures()
                 AnalysisQueue.start(context)
             }) { Text(stringResource(R.string.diag_run_all)) }
+            TextButton(
+                enabled = !testing,
+                onClick = {
+                    testing = true
+                    testResult = null
+                    scope.launch {
+                        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            dev.mtib.localtranscribe.core.asr.EngineSelfTest.run(context.applicationContext)
+                        }
+                        testResult = "Parakeet: ${result.parakeet}\nVosk: ${result.vosk}\nГолос: ${result.speaker}\n(${result.sampledSeconds} с аудио)"
+                        testing = false
+                    }
+                },
+            ) { Text(if (testing) stringResource(R.string.diag_test_running) else stringResource(R.string.diag_engine_test)) }
+            testResult?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (file != null) {
                 TextButton(onClick = {
                     val uri = androidx.core.content.FileProvider.getUriForFile(

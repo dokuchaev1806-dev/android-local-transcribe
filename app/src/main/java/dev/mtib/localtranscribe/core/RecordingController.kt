@@ -338,6 +338,21 @@ object RecordingController {
 
     /** Speech-only audio: half a second of pre-roll so the first syllable isn't clipped. */
     private const val PREROLL_BLOCKS = 5
+    data class SelfTestReport(val parakeet: String, val vosk: String, val speaker: String)
+
+    /** Runs the same clip through both recognisers and the speaker model; null while recording. */
+    fun selfTest(context: Context, samples: FloatArray): SelfTestReport? {
+        if (_isRecording.value || _isPreparing.value) return null
+        return runCatching {
+            engine.ensureLoaded(context.applicationContext)
+            SelfTestReport(
+                parakeet = engine.transcribeSamples(samples).trim(),
+                vosk = engine.transcribeVoskSamples(samples).trim(),
+                speaker = engine.speakerProbe(samples),
+            )
+        }.getOrNull()
+    }
+
     private const val TAIL_SAMPLES = 6_400
 
     /** A chunk with no text and less audio than this is noise, not a recording. */

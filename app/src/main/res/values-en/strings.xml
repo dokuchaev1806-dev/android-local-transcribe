@@ -79,6 +79,8 @@
     <string name="diag_title">App log</string>
     <string name="diag_empty">Empty so far</string>
     <string name="diag_size">%1$d KB</string>
+    <string name="diag_engine_test">Test engines</string>
+    <string name="diag_test_running">Testing…</string>
     <string name="diag_run_all">Analyze all</string>
     <string name="diag_share">Share</string>
     <string name="settings_title">Settings</string>

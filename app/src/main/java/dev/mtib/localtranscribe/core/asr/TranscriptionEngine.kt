@@ -2,6 +2,7 @@ package dev.mtib.localtranscribe.core.asr
 
 import android.content.Context
 import dev.mtib.localtranscribe.BuildConfig
+import dev.mtib.localtranscribe.core.Diag
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
@@ -93,6 +94,10 @@ class TranscriptionEngine {
         )
         runCatching { vosk.ensureLoaded(context) }
         runCatching { labeler.ensureLoaded(context) }
+        Diag.log(
+            "asr.init",
+            "parakeet=ok vosk=${vosk.isLoaded} speaker=${labeler.isReady()} provider=${BuildConfig.ASR_PROVIDER}",
+        )
         vad = Vad(
             config = VadModelConfig(
                 sileroVadModelConfig = SileroVadModelConfig(
@@ -222,6 +227,15 @@ class TranscriptionEngine {
 
     /** One-shot decode of a whole clip (16 kHz mono). Used by tests and any batch path. */
     fun transcribeSamples(samples: FloatArray): String = decode(samples)
+
+    /** Same clip through Vosk, for the self test. */
+    fun transcribeVoskSamples(samples: FloatArray): String = runCatching { vosk.transcribe(samples) }.getOrDefault("")
+
+    /** Whether a speaker fingerprint can be computed, and how many numbers it holds. */
+    fun speakerProbe(samples: FloatArray): String {
+        val vector = runCatching { labeler.embedding(samples) }.getOrNull()
+        return if (vector == null) "не получился" else "ок, ${vector.size} чисел"
+    }
 
     private fun decode(samples: FloatArray): String {
         if (samples.isEmpty()) return ""
