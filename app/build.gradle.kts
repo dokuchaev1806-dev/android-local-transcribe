@@ -13,8 +13,8 @@ android {
         applicationId = "dev.mtib.localtranscribe"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "1.0.45"
+        versionCode = 46
+        versionName = "1.0.46"
 
         // onnxruntime execution provider for the recognizer. Override with -PasrProvider=nnapi to
         // build a variant that offloads to the NNAPI accelerator (falls back to CPU if none).

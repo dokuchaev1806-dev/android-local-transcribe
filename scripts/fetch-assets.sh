@@ -49,6 +49,12 @@ else
   echo "    (cached) vosk model"
 fi
 
+echo "==> Speaker embeddings (3D-Speaker campplus, ~28 MB)"
+SPEAKER="$ROOT/app/src/main/assets/models/speaker"
+mkdir -p "$SPEAKER"
+dl "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx" \
+   "$SPEAKER/model.onnx"
+
 echo "==> Silero VAD"
 dl "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx" \
    "$VAD/silero_vad.onnx"

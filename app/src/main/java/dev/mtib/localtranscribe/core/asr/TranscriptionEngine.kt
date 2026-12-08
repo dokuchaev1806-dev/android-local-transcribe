@@ -30,6 +30,8 @@ class TranscriptionEngine {
     private var recognizer: OfflineRecognizer? = null
     private var vad: Vad? = null
     private val vosk = VoskEngine()
+    private val labeler = dev.mtib.localtranscribe.core.diarize.SpeakerLabeler()
+    private var clusters = dev.mtib.localtranscribe.core.diarize.SpeakerClusters()
 
     private val _committed = MutableStateFlow("")
     val committed: StateFlow<String> = _committed.asStateFlow()
@@ -90,6 +92,7 @@ class TranscriptionEngine {
             ),
         )
         runCatching { vosk.ensureLoaded(context) }
+        runCatching { labeler.ensureLoaded(context) }
         vad = Vad(
             config = VadModelConfig(
                 sileroVadModelConfig = SileroVadModelConfig(
@@ -115,6 +118,7 @@ class TranscriptionEngine {
         _pending.value = false
         synchronized(segmentLog) { segmentLog.clear() }
         synchronized(altLog) { altLog.clear() }
+        clusters = dev.mtib.localtranscribe.core.diarize.SpeakerClusters()
         fedSamples = 0L
         val ch = Channel<FloatArray>(capacity = Channel.UNLIMITED)
         channel = ch
@@ -176,16 +180,20 @@ class TranscriptionEngine {
             val parakeet = decode(segment.samples).trim()
             val voskText = runCatching { vosk.transcribe(segment.samples) }.getOrDefault("").trim()
             val text = pickText(parakeet, voskText)
+            val speaker = runCatching {
+                labeler.embedding(segment.samples)?.let { clusters.assign(it) }
+            }.getOrNull()
+            val labelled = if (speaker != null && text.isNotEmpty()) "$speaker: $text" else text
             if (parakeet.isNotEmpty() || voskText.isNotEmpty()) {
-                altLog.add(AltSegment(parakeet, voskText, text))
+                altLog.add(AltSegment(parakeet, voskText, labelled))
             }
-            if (text.isNotEmpty()) {
+            if (labelled.isNotEmpty()) {
                 val current = _committed.value
-                _committed.value = if (current.isEmpty()) text else "$current $text"
+                _committed.value = if (current.isEmpty()) labelled else "$current $labelled"
                 val end = fedSamples
                 segmentLog.add(
                     SpeechSegment(
-                        text = text,
+                        text = labelled,
                         startSample = (end - segment.samples.size).coerceAtLeast(0L),
                         endSample = end,
                     ),
@@ -230,6 +238,7 @@ class TranscriptionEngine {
 
     fun release() {
         vosk.release()
+        labeler.release()
         recognizer?.release()
         vad?.release()
         recognizer = null
