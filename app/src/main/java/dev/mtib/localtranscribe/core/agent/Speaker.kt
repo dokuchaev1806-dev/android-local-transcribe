@@ -73,6 +73,14 @@ class Speaker(private val context: Context) {
         }
     }
 
+    /** Stops mid-sentence, so being interrupted actually silences him. */
+    fun stop() {
+        runCatching { tts?.stop() }
+        runCatching { player?.release() }
+        player = null
+        setSpeaking(false)
+    }
+
     fun speak(text: String) {
         val clean = text.trim().take(MAX_CHARS)
         if (clean.isBlank()) return
