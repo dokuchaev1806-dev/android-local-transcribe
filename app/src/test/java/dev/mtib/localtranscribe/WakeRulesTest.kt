@@ -57,7 +57,8 @@ class WakeRulesTest {
     fun searchesFromTheGivenPosition() {
         val text = "джарвис привет джарвис"
         assertEquals(0, WakeRules.findName(text, 0)!!.first)
-        assertEquals(15, WakeRules.findName(text, 1)!!.first)
+        // «привет джарвис» целиком — тоже пробуждение, поэтому с единицы оно находится раньше
+        assertEquals(8, WakeRules.findName(text, 1)!!.first)
         assertNull(WakeRules.findName(text, text.length))
         assertNull(WakeRules.findName(text, -1))
     }

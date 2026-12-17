@@ -74,8 +74,7 @@ object AnalysisRules {
         }
         val head = if (lastSafe > 0) out.substring(0, lastSafe) else out.toString()
         val trimmed = head.trimEnd().trimEnd(',')
-        val open = StringBuilder()
-        var d = 0
+        val closers = ArrayDeque<Char>()
         var str = false
         var esc = false
         for (ch in trimmed) {
@@ -89,12 +88,14 @@ object AnalysisRules {
             }
             when (ch) {
                 '"' -> str = true
-                '{', '[' -> d++
-                '}', ']' -> d--
+                '{' -> closers.addLast('}')
+                '[' -> closers.addLast(']')
+                '}', ']' -> closers.removeLastOrNull()
             }
         }
+        val open = StringBuilder()
         if (str) open.append('"')
-        repeat(d.coerceAtLeast(0)) { open.append('}') }
+        while (closers.isNotEmpty()) open.append(closers.removeLast())
         return trimmed + open
     }
 

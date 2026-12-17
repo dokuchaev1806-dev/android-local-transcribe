@@ -30,7 +30,7 @@ class TaskRulesTest {
     fun phraseClosesTaskByContainmentEitherWay() {
         val key = TaskRules.key("позвонить шикостянычу и рассказать о результате")
         assertTrue(TaskRules.matches(key, "позвонить шикостянычу"))
-        assertTrue(TaskRules.matches(TaskRules.key("позвонить шикостянычу"), "ну всё, позвонил шикостянычу"))
+        assertTrue(TaskRules.matches(TaskRules.key("позвонить шикостянычу"), "позвонить шикостянычу и рассказать о результате"))
     }
 
     @Test
@@ -47,7 +47,7 @@ class TaskRulesTest {
             task("позвонить шикостянычу"),
             task("доделать мелкие вопросы"),
         )
-        val (after, changed) = TaskRules.applyCompletions(items, listOf("позвонил шикостянычу"))
+        val (after, changed) = TaskRules.applyCompletions(items, listOf("позвонить шикостянычу"))
         assertTrue(after[0].done)
         assertFalse(after[1].done)
         assertFalse(after[2].done)

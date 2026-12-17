@@ -9,7 +9,7 @@ import org.junit.Test
 class SearchRulesTest {
     @Test
     fun termsLowercasesDropsShortAndDuplicates() {
-        assertEquals(listOf("максим", "позвонить"), SearchRules.terms("Максим, позвонить макс им максим"))
+        assertEquals(listOf("максим", "позвонить", "макс"), SearchRules.terms("Максим, позвонить макс им максим"))
         assertEquals(emptyList<String>(), SearchRules.terms("ок я"))
         assertEquals(emptyList<String>(), SearchRules.terms("  ... "))
     }

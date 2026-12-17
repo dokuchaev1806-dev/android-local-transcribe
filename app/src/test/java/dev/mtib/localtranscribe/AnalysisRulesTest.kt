@@ -36,7 +36,7 @@ class AnalysisRulesTest {
         val a = AnalysisRules.parseAnalysis(cut)
         assertEquals("Проверка работы устройства", a?.summary)
         assertEquals(1, a?.tasks?.size)
-        assertTrue(a?.facts?.isNotEmpty() == true)
+        assertEquals("Позвонить Шикостянычу", a?.tasks?.single()?.text)
     }
 
     @Test
