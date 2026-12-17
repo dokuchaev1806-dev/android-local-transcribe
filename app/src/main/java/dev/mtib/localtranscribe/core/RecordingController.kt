@@ -5,6 +5,7 @@ import android.os.StatFs
 import dev.mtib.localtranscribe.core.asr.TranscriptionEngine
 import dev.mtib.localtranscribe.core.audio.AudioSource
 import dev.mtib.localtranscribe.core.session.RecordingMeta
+import dev.mtib.localtranscribe.core.recording.DayChunks
 import dev.mtib.localtranscribe.core.session.SegmentMark
 import dev.mtib.localtranscribe.core.session.RecordingRepository
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dev.mtib.localtranscribe.core.analysis.AnalysisQueue
 import dev.mtib.localtranscribe.core.audio.WavWriter
-import java.util.Calendar
 import kotlin.math.abs
 
 /**
@@ -389,19 +389,9 @@ object RecordingController {
         }
     }
 
-    private fun sameDay(a: Long, b: Long): Boolean {
-        val left = Calendar.getInstance().apply { timeInMillis = a }
-        val right = Calendar.getInstance().apply { timeInMillis = b }
-        return left.get(Calendar.YEAR) == right.get(Calendar.YEAR) &&
-            left.get(Calendar.DAY_OF_YEAR) == right.get(Calendar.DAY_OF_YEAR)
-    }
+    private fun sameDay(a: Long, b: Long): Boolean = DayChunks.sameDay(a, b)
 
-    private fun startOfToday(): Long = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
+    private fun startOfToday(): Long = DayChunks.startOfDay(System.currentTimeMillis())
 
     private const val PREFS = "recording_prefs"
     private const val KEY_DAY_MODE = "day_mode"
