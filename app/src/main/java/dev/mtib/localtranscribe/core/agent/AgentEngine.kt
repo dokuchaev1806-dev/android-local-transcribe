@@ -63,6 +63,10 @@ object AgentEngine {
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
+    /** When his name was last heard; the self-check watches it to prove the ears work. */
+    private val _lastWake = MutableStateFlow(0L)
+    val lastWake: StateFlow<Long> = _lastWake.asStateFlow()
+
     /** Starts the ears and the voice once per process; safe to call on every app start. */
     fun init(context: Context) {
         val app = context.applicationContext
@@ -129,7 +133,7 @@ object AgentEngine {
             // way a person is. Only his own words are dropped, and only when they are recognised.
             if (speaking) {
                 val tail = text.takeLast(80).lowercase()
-                if (INTERRUPT.containsMatchIn(tail)) {
+                if (WakeRules.hasInterrupt(tail)) {
                     Diag.log("jarvis.barge", tail.take(40))
                     speaker?.stop()
                     ignoreUntil = 0L
@@ -138,7 +142,7 @@ object AgentEngine {
                 pendingAt = -1
                 return@collect
             }
-            if (System.currentTimeMillis() < ignoreUntil && isEcho(text, lastSpoken)) {
+            if (System.currentTimeMillis() < ignoreUntil && WakeRules.isEcho(text, lastSpoken)) {
                 val now = System.currentTimeMillis()
                 if (now - lastSkipLog > 30_000) {
                     lastSkipLog = now
@@ -149,9 +153,10 @@ object AgentEngine {
                 return@collect
             }
             val lower = text.lowercase()
-            val name = findName(lower, cursor)
+            val name = WakeRules.findName(lower, cursor)
             if (name != null) {
                 Diag.log("jarvis.asr", text.takeLast(160))
+                _lastWake.value = System.currentTimeMillis()
             }
             if (pendingAt >= 0) {
                 val rest = text.substring(pendingAt.coerceAtMost(text.length)).trim { it in TRIM }
@@ -264,70 +269,9 @@ object AgentEngine {
     private fun formatStamp(epochMs: Long): String =
         SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(java.util.Date(epochMs))
 
-    /**
-     * Where his name is, if anywhere. The recognisers spell «Джарвис» however the audio suggests —
-     * "джазость", "бежарьтесь", "жарьтесь" are real transcripts — so a word that carries the core
-     * of the name counts too. A false wake costs a short answer; a name that never answers costs
-     * the whole assistant.
-     */
-    private fun findName(text: String, from: Int): IntRange? {
-        WAKE_PATTERN.find(text, from)?.let { return it.range }
-        for (match in WORD.findAll(text.substring(from))) {
-            val word = match.value.lowercase()
-            if (word.length < 5) continue
-            val range = (match.range.first + from)..(match.range.last + from)
-            val looksLikeName = word.contains("арви") || word.contains("jarvi") ||
-                word.startsWith("джарв") || word.startsWith("джерви") || word.startsWith("жарв") ||
-                (word.length in 6..9 && levenshtein(word, "джарвис") <= 2)
-            if (looksLikeName) return range
-        }
-        return null
-    }
-
-    private fun levenshtein(a: String, b: String): Int {
-        val row = IntArray(b.length + 1) { it }
-        for (i in 1..a.length) {
-            var previous = row[0]
-            row[0] = i
-            for (j in 1..b.length) {
-                val keep = row[j]
-                row[j] = minOf(row[j] + 1, row[j - 1] + 1, previous + if (a[i - 1] == b[j - 1]) 0 else 1)
-                previous = keep
-            }
-        }
-        return row[b.length]
-    }
-
-    /** True when what was just heard is his own voice coming back through the microphone. */
-    private fun isEcho(heard: String, spoken: String): Boolean {
-        if (spoken.isBlank()) return false
-        if (INTERRUPT.containsMatchIn(heard.lowercase())) return false
-        val all = HEARD_WORD.findAll(heard).map { it.value.lowercase() }.toList()
-        if (all.isEmpty()) return true
-        val mine = HEARD_WORD.findAll(spoken).map { it.value.lowercase() }.toSet()
-        val content = all.filter { it !in STOP_WORDS }
-        if (content.size < 2) return all.all { it in mine }
-        return content.count { it in mine }.toDouble() / content.size >= 0.6
-    }
-
     private val TRIM = setOf(' ', ',', '.', '!', '?', ':', ';', '—', '-', '…')
     private const val ECHO_MS = 3_000L
 
-    private val WORD = Regex("\\p{L}+")
-    private val HEARD_WORD = Regex("\\p{L}+")
-    private val WAKE_PATTERN = Regex(
-        "(?<!\\p{L})(?:(?:эй|хей|окей|ок|привет)[\\s,]*)?(?:джарвис|джарвиз|джарвисс|джервис|жарвис|жарвиз|jarvis)(?!\\p{L})",
-    )
-    private val INTERRUPT = Regex(
-        "(?<!\\p{L})(стоп|хватит|подожди|погоди|замолчи|тихо|отмена|отмени|не\\s+надо|enough|stop|wait)(?!\\p{L})",
-    )
-    private val STOP_WORDS = setOf(
-        "и", "а", "но", "да", "нет", "не", "что", "как", "это", "так", "то", "же", "ли", "бы",
-        "в", "во", "на", "с", "со", "к", "по", "у", "о", "об", "от", "до", "за", "из", "для",
-        "я", "ты", "вы", "мы", "он", "она", "они", "мне", "меня", "тебя", "вас", "нас", "его",
-        "её", "их", "мой", "твой", "ваш", "наш", "там", "тут", "здесь", "сейчас", "уже", "ещё",
-        "ну", "вот", "просто", "очень", "вообще", "типа", "короче", "ок", "окей", "ладно",
-    )
     private const val FILE = "agent.json"
     private const val MAX_MESSAGES = 100
 }

@@ -54,6 +54,8 @@ import dev.mtib.localtranscribe.core.notion.NotionSync
 import dev.mtib.localtranscribe.phone.ui.IconBadge
 import dev.mtib.localtranscribe.phone.ui.Panel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,6 +161,38 @@ private fun DiagnosticsCard(context: Context) {
                     }
                 },
             ) { Text(if (testing) stringResource(R.string.diag_test_running) else stringResource(R.string.diag_engine_test)) }
+            TextButton(
+                enabled = !testing,
+                onClick = {
+                    testResult = null
+                    scope.launch {
+                        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            dev.mtib.localtranscribe.core.export.DownloadPublisher.write(
+                                context.applicationContext,
+                                "проверка-экспорта.txt",
+                                "text/plain",
+                                "Проверка записи в Документы ${System.currentTimeMillis()}\n",
+                            )
+                        }
+                        testResult = if (ok) "Экспорт: записано ✓" else "Экспорт: ошибка записи"
+                    }
+                },
+            ) { Text("Проверить экспорт") }
+            TextButton(
+                enabled = !testing,
+                onClick = {
+                    testing = true
+                    testResult = "Скажите «Джарвис, проверка» — слушаю 20 секунд…"
+                    scope.launch {
+                        val started = System.currentTimeMillis()
+                        val heard = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                            dev.mtib.localtranscribe.core.agent.AgentEngine.lastWake.first { it > started }
+                        }
+                        testResult = if (heard != null) "Джарвис: услышал ✓" else "Джарвис: не услышал за 20 с"
+                        testing = false
+                    }
+                },
+            ) { Text("Проверить Джарвиса") }
             testResult?.let {
                 Text(
                     it,

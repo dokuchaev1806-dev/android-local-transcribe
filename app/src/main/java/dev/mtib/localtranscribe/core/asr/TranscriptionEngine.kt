@@ -173,7 +173,7 @@ class TranscriptionEngine {
             v.pop()
             val parakeet = decode(segment.samples).trim()
             val voskText = runCatching { vosk.transcribe(segment.samples) }.getOrDefault("").trim()
-            val text = pickText(parakeet, voskText)
+            val text = AsrTextRules.pickText(parakeet, voskText)
             val speaker = runCatching {
                 labeler.embedding(segment.samples)?.let { clusters.assign(it) }
             }.getOrNull()
@@ -194,47 +194,6 @@ class TranscriptionEngine {
                 )
             }
         }
-    }
-
-    /**
-     * Parakeet is multilingual and drifts into English on noisy Russian speech; Vosk is Russian-only.
-     * When the primary answer is largely Latin and the alternative is not, the alternative wins.
-     */
-    private fun pickText(primary: String, alternative: String): String {
-        if (primary.isBlank()) return alternative
-        if (alternative.isBlank()) return cleanup(primary)
-        val primaryLatin = latinShare(primary)
-        val alternativeLatin = latinShare(alternative)
-        val chosen = when {
-            // Parakeet stayed in Russian — nothing to fix.
-            primaryLatin == 0.0 -> primary
-            // Vosk is Russian by design: even one English word Parakeet invented is a reason to switch,
-            // as long as Vosk heard a comparable amount of speech instead of dropping the phrase.
-            alternativeLatin < primaryLatin && wordCount(alternative) * 2 >= wordCount(primary) -> alternative
-            else -> primary
-        }
-        return cleanup(chosen)
-    }
-
-    /** Drops stray one- and two-letter Latin fragments ("Mm", "Th") Parakeet leaves on noise. */
-    private fun cleanup(text: String): String {
-        val words = text.split(' ')
-        val kept = words.filter { word ->
-            val trimmed = word.trim('.', ',', '!', '?', '-', '…', ' ')
-            trimmed.length > 2 || !trimmed.all { it.code < 128 } || trimmed.lowercase() in LATIN_KEEP
-        }
-        return kept.joinToString(" ")
-            .replace(Regex("\\s+"), " ")
-            .replace(Regex("\\s+([.,!?…])")) { it.groupValues[1] }
-            .trim()
-    }
-
-    private fun wordCount(text: String): Int = text.split(NON_LETTER).count { it.length > 1 }
-
-    private fun latinShare(text: String): Double {
-        val words = text.split(NON_LETTER).filter { it.length > 1 }
-        if (words.isEmpty()) return 0.0
-        return words.count { word -> word.all { it.code < 128 } }.toDouble() / words.size
     }
 
     /** One phrase of a finished recording: both recognitions, the pick, and who said it. */
@@ -268,7 +227,7 @@ class TranscriptionEngine {
                 val start = (end - segment.samples.size).coerceAtLeast(0)
                 val parakeet = decode(segment.samples).trim()
                 val voskText = runCatching { vosk.transcribe(segment.samples) }.getOrDefault("").trim()
-                val chosen = pickText(parakeet, voskText)
+                val chosen = AsrTextRules.pickText(parakeet, voskText)
                 val speaker = runCatching {
                     labeler.embedding(segment.samples)?.let { clusters.assign(it) }
                 }.getOrNull()
@@ -347,6 +306,5 @@ class TranscriptionEngine {
         private val NON_LETTER = Regex("[^\\p{L}]+")
 
         /** Short Latin words that are normal in Russian speech. */
-        private val LATIN_KEEP = setOf("ok", "no", "tv", "up", "ai", "it", "usb", "hd")
-    }
+        }
 }
