@@ -13,7 +13,8 @@ object DayChunks {
     fun sameDay(a: Long, b: Long, zone: TimeZone = TimeZone.getDefault()): Boolean {
         val left = calendar(a, zone)
         val right = calendar(b, zone)
-        return left.year == right.year && left.dayOfYear == right.dayOfYear
+        return left.get(Calendar.YEAR) == right.get(Calendar.YEAR) &&
+            left.get(Calendar.DAY_OF_YEAR) == right.get(Calendar.DAY_OF_YEAR)
     }
 
     fun startOfDay(at: Long, zone: TimeZone = TimeZone.getDefault()): Long {
