@@ -51,6 +51,6 @@ class AsrTextRulesTest {
     @Test
     fun blankPrimaryTakesAlternative() {
         assertEquals("привет", AsrTextRules.pickText("", "привет"))
-        assertEquals("Mm привет", AsrTextRules.pickText("Mm привет", ""))
+        assertEquals("привет", AsrTextRules.pickText("Mm привет", ""))
     }
 }
