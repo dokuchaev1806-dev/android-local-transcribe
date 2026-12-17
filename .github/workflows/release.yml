@@ -35,6 +35,13 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      # The unit tests need the native runtime's AAR on the classpath; it is not in git.
+      - name: Fetch sherpa-onnx AAR
+        run: |
+          mkdir -p app/libs
+          curl -fsSL -o app/libs/sherpa-onnx-1.13.3.aar \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.3/sherpa-onnx-1.13.3.aar"
+
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
