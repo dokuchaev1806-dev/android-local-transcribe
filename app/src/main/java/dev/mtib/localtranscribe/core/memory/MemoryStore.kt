@@ -22,7 +22,7 @@ data class MemoryEntry(
 /**
  * Durable facts extracted from recordings: people, agreements, numbers, standing details. Repeated
  * facts are merged by a normalized key so a thing said five times stays one line with a count.
- * The newest [MAX_ENTRIES] survive; the oldest are dropped first.
+ * The newest [MemoryRules.MAX_ENTRIES] survive; the oldest are dropped first.
  */
 class MemoryStore(context: Context) {
     private val file = File(context.filesDir, "memory.json")
@@ -34,46 +34,16 @@ class MemoryStore(context: Context) {
     /** Merges [facts] into memory; returns how many facts were genuinely new. */
     @Synchronized
     fun add(facts: List<MemoryFact>, sourceId: String, at: Long = System.currentTimeMillis()): Int {
-        if (facts.isEmpty()) return 0
-        val entries = read().toMutableList()
-        var added = 0
-        for (fact in facts) {
-            val text = fact.text.trim()
-            if (text.length < MIN_FACT_LENGTH) continue
-            val key = key(text)
-            val position = entries.indexOfFirst { key(it.text) == key }
-            if (position >= 0) {
-                val existing = entries[position]
-                entries[position] = existing.copy(
-                    lastSeen = at,
-                    mentions = existing.mentions + 1,
-                    sources = (existing.sources + sourceId).distinct().takeLast(MAX_SOURCES),
-                )
-            } else {
-                entries.add(
-                    MemoryEntry(
-                        text = text,
-                        who = fact.who?.trim()?.takeIf { it.isNotBlank() },
-                        firstSeen = at,
-                        lastSeen = at,
-                        mentions = 1,
-                        sources = listOf(sourceId),
-                    ),
-                )
-                added++
-            }
-        }
-        write(entries.sortedByDescending { it.lastSeen }.take(MAX_ENTRIES))
+        val (entries, added) = MemoryRules.merge(read(), facts, sourceId, at)
+        if (facts.isNotEmpty()) write(entries)
         return added
     }
 
     /** Removes every fact about one person; returns how many lines were dropped. */
     @Synchronized
     fun forget(who: String): Int {
-        val name = who.trim()
-        if (name.isBlank()) return 0
         val entries = read()
-        val kept = entries.filterNot { it.who?.equals(name, true) == true }
+        val kept = MemoryRules.forget(entries, who)
         val removed = entries.size - kept.size
         if (removed > 0) write(kept)
         return removed
@@ -128,17 +98,7 @@ class MemoryStore(context: Context) {
         file.writeText(json.encodeToString(ListSerializer, entries))
     }
 
-    private fun key(text: String): String = text.lowercase()
-        .replace(NON_WORD, " ")
-        .trim()
-        .take(MAX_KEY_CHARS)
-
     private companion object {
         val ListSerializer = kotlinx.serialization.builtins.ListSerializer(MemoryEntry.serializer())
-        val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
-        const val MIN_FACT_LENGTH = 8
-        const val MAX_KEY_CHARS = 140
-        const val MAX_ENTRIES = 300
-        const val MAX_SOURCES = 10
     }
 }

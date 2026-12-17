@@ -52,7 +52,7 @@ class PostTranscriber(context: Context) {
         val merged = settleDisputes(segments)
         val lines = segments.map { segment ->
             val text = merged[segment.startSample] ?: segment.chosen
-            val stamp = clock(segment.startSample)
+            val stamp = Clock.stamp(segment.startSample)
             val who = segment.speaker
             if (who == null) "[$stamp] $text" else "[$stamp] $who: $text"
         }
@@ -134,18 +134,6 @@ class PostTranscriber(context: Context) {
         text.lowercase(Locale.ROOT)
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
-
-    private fun clock(samples: Long): String {
-        val total = samples * 1000 / TranscriptionEngine.SAMPLE_RATE / 1000
-        val hours = total / 3600
-        val minutes = (total % 3600) / 60
-        val seconds = total % 60
-        return if (hours > 0) {
-            String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
-        }
-    }
 
     private fun marker(id: String): File = File(repository.sessionDir(id), MARKER)
 
